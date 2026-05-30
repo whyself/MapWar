@@ -9,6 +9,7 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Core Quick Qml Test)
 
 set(MAPWAR_MODEL_SOURCES
+    src/model/GameWorld.cpp
     src/model/TileMap.cpp
     src/model/Unit.cpp
 )

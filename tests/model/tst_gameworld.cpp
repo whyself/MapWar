@@ -2,6 +2,7 @@
 #include <limits>
 
 #include "model/Direction.h"
+#include "model/GameWorld.h"
 #include "model/TileMap.h"
 #include "model/Unit.h"
 
@@ -118,6 +119,57 @@ private slots:
         QCOMPARE(enemy.attackWindupRemainingMs, 0);
         QCOMPARE(enemy.attackState, AttackState::Ready);
         QCOMPARE(enemy.lifeStealPercent, 0.0);
+    }
+
+    void playerCannotMoveIntoStone()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+        world.map().setTile({3, 2}, TileType::Stone);
+
+        const bool moved = world.tryPlayerAction(Direction::Right);
+
+        QVERIFY(!moved);
+        QCOMPARE(world.player().position, Point({2, 2}));
+    }
+
+    void playerMovesIntoPassableEmptyCellAndStartsCooldown()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+
+        const bool moved = world.tryPlayerAction(Direction::Right);
+
+        QVERIFY(moved);
+        QCOMPARE(world.player().position, Point({3, 2}));
+        QCOMPARE(world.player().moveCooldownRemainingMs, 400);
+    }
+
+    void playerMovementCooldownBlocksRepeatedMovement()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+        QVERIFY(!world.tryPlayerAction(Direction::Right));
+        QCOMPARE(world.player().position, Point({3, 2}));
+
+        world.tick(400);
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+        QCOMPARE(world.player().position, Point({4, 2}));
+    }
+
+    void enemyOccupancyBlocksPlayerMovement()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+        const int enemyId = world.addEnemy({3, 2});
+
+        QVERIFY(world.isOccupied({3, 2}));
+        QVERIFY(world.unitAt({3, 2}).has_value());
+        QCOMPARE(world.unitAt({3, 2}).value(), enemyId);
+        QVERIFY(!world.tryPlayerAction(Direction::Right));
+        QCOMPARE(world.player().position, Point({2, 2}));
     }
 };
 
