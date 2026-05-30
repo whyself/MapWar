@@ -8,8 +8,14 @@ set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Quick Qml Test)
 
+set(MAPWAR_MODEL_SOURCES
+    src/model/TileMap.cpp
+    src/model/Unit.cpp
+)
+
 qt_add_executable(MapWar
     src/main.cpp
+    ${MAPWAR_MODEL_SOURCES}
 )
 
 qt_add_qml_module(MapWar
@@ -26,11 +32,14 @@ target_link_libraries(MapWar
         Qt6::Qml
 )
 
+target_include_directories(MapWar PRIVATE src)
+
 enable_testing()
 
 qt_add_executable(MapWarTests
     MANUAL_FINALIZATION
     tests/model/tst_gameworld.cpp
+    ${MAPWAR_MODEL_SOURCES}
 )
 set_target_properties(MapWarTests PROPERTIES WIN32_EXECUTABLE FALSE)
 qt_finalize_target(MapWarTests)
@@ -40,5 +49,7 @@ target_link_libraries(MapWarTests
         Qt6::Core
         Qt6::Test
 )
+
+target_include_directories(MapWarTests PRIVATE src)
 
 add_test(NAME MapWarTests COMMAND MapWarTests)
