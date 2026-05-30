@@ -10,6 +10,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Quick Qml Test)
 
 set(MAPWAR_MODEL_SOURCES
     src/model/CombatSystem.cpp
+    src/model/EnemyAiSystem.cpp
     src/model/GameWorld.cpp
     src/model/TileMap.cpp
     src/model/Unit.cpp

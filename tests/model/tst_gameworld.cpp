@@ -226,6 +226,78 @@ private slots:
         QVERIFY(clampedWorld.tryPlayerAction(Direction::Right));
         QCOMPARE(clampedWorld.player().hp, 100);
     }
+
+    void enemyMovesTowardPlayerWhenMoveCooldownReady()
+    {
+        GameWorld world(7, 7);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({5, 2});
+
+        world.tick(500);
+
+        QCOMPARE(world.enemies().front().position, Point({4, 2}));
+    }
+
+    void enemyDoesNotMoveThroughStone()
+    {
+        GameWorld world(7, 7);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({5, 2});
+        world.map().setTile({4, 2}, TileType::Stone);
+
+        world.tick(500);
+
+        QVERIFY(world.enemies().front().position != Point({4, 2}));
+    }
+
+    void enemySkipsMoveWhenChosenTargetIsOccupied()
+    {
+        GameWorld world(8, 5);
+        world.setPlayerPosition({1, 2});
+        world.addEnemy({5, 2});
+        world.addEnemy({4, 2});
+
+        world.tick(500);
+
+        QCOMPARE(world.enemies().front().position, Point({5, 2}));
+    }
+
+    void adjacentEnemyDoesNotMoveAndStartsWindup()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({3, 2});
+
+        world.tick(500);
+
+        QCOMPARE(world.enemies().front().position, Point({3, 2}));
+        QCOMPARE(world.enemies().front().attackState, AttackState::WindingUp);
+        QCOMPARE(world.enemies().front().attackWindupRemainingMs, 250);
+    }
+
+    void enemyWindupDamagesPlayerOnlyIfStillAdjacent()
+    {
+        GameWorld hitWorld(6, 5);
+        hitWorld.setPlayerPosition({2, 2});
+        hitWorld.addEnemy({3, 2});
+
+        hitWorld.tick(500);
+        hitWorld.tick(250);
+
+        QCOMPARE(hitWorld.player().hp, 97);
+        QCOMPARE(hitWorld.enemies().front().attackCooldownRemainingMs, 900);
+
+        GameWorld missWorld(6, 5);
+        missWorld.setPlayerPosition({2, 2});
+        missWorld.addEnemy({3, 2});
+
+        missWorld.tick(500);
+        missWorld.setPlayerPosition({1, 2});
+        missWorld.tick(250);
+
+        QCOMPARE(missWorld.player().hp, 100);
+        QCOMPARE(missWorld.enemies().front().attackCooldownRemainingMs, 900);
+    }
 };
 
 QTEST_MAIN(GameWorldTest)

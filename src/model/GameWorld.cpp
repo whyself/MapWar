@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "CombatSystem.h"
+#include "EnemyAiSystem.h"
 
 namespace {
 std::pair<int, int> keyFor(Point point)
@@ -102,6 +103,38 @@ void GameWorld::tick(int deltaMs)
     reduceCooldowns(m_player, deltaMs);
     for (Unit &enemy : m_enemies) {
         reduceCooldowns(enemy, deltaMs);
+
+        if (enemy.attackState == AttackState::WindingUp && enemy.attackWindupRemainingMs == 0) {
+            if (EnemyAiSystem::isAdjacent(enemy.position, m_player.position)) {
+                CombatSystem::attack(enemy, m_player);
+            }
+            enemy.attackState = AttackState::CoolingDown;
+            enemy.attackCooldownRemainingMs = enemy.attackCooldownMs;
+        }
+
+        if (enemy.attackState == AttackState::CoolingDown && enemy.attackCooldownRemainingMs == 0) {
+            enemy.attackState = AttackState::Ready;
+        }
+
+        if (EnemyAiSystem::isAdjacent(enemy.position, m_player.position)) {
+            if (enemy.attackState == AttackState::Ready && enemy.attackCooldownRemainingMs == 0) {
+                enemy.attackState = AttackState::WindingUp;
+                enemy.attackWindupRemainingMs = 250;
+            }
+            continue;
+        }
+
+        if (enemy.moveCooldownRemainingMs == 0) {
+            m_occupancy.erase(keyFor(enemy.position));
+            const Point next = EnemyAiSystem::chooseGreedyStep(enemy, m_player, m_map, [&](Point point) {
+                return isOccupied(point);
+            });
+            if (next != enemy.position) {
+                enemy.position = next;
+            }
+            enemy.moveCooldownRemainingMs = enemy.moveCooldownMs;
+            rebuildOccupancy();
+        }
     }
 }
 
