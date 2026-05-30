@@ -159,17 +159,72 @@ private slots:
         QCOMPARE(world.player().position, Point({4, 2}));
     }
 
-    void enemyOccupancyBlocksPlayerMovement()
+    void playerAttacksEnemyInsteadOfMovingIntoEnemyCell()
     {
         GameWorld world(5, 5);
         world.setPlayerPosition({2, 2});
-        const int enemyId = world.addEnemy({3, 2});
+        world.addEnemy({3, 2});
 
-        QVERIFY(world.isOccupied({3, 2}));
-        QVERIFY(world.unitAt({3, 2}).has_value());
-        QCOMPARE(world.unitAt({3, 2}).value(), enemyId);
-        QVERIFY(!world.tryPlayerAction(Direction::Right));
+        const bool acted = world.tryPlayerAction(Direction::Right);
+
+        QVERIFY(acted);
         QCOMPARE(world.player().position, Point({2, 2}));
+        QCOMPARE(world.enemies().front().hp, 10);
+        QCOMPARE(world.player().attackCooldownRemainingMs, 600);
+    }
+
+    void playerAttackCooldownBlocksRepeatedAttack()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({3, 2});
+
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+        QVERIFY(!world.tryPlayerAction(Direction::Right));
+        QCOMPARE(world.enemies().front().hp, 10);
+
+        world.tick(600);
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+        QCOMPARE(world.enemies().size(), size_t(0));
+        QCOMPARE(world.tokens(), 1);
+    }
+
+    void deadEnemyIsRemovedOccupancyClearedAndTokenCountIncrements()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({3, 2});
+
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+        world.tick(600);
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+
+        QVERIFY(world.enemies().empty());
+        QVERIFY(!world.isOccupied({3, 2}));
+        QVERIFY(!world.unitAt({3, 2}).has_value());
+        QCOMPARE(world.tokens(), 1);
+    }
+
+    void lifeStealHealsFromActualDamageDealtAndClampsToMaxHp()
+    {
+        GameWorld actualDamageWorld(5, 5);
+        actualDamageWorld.setPlayerPosition({2, 2});
+        actualDamageWorld.player().hp = 70;
+        actualDamageWorld.player().attackPower = 30;
+        actualDamageWorld.player().lifeStealPercent = 1.0;
+        actualDamageWorld.addEnemy({3, 2});
+
+        QVERIFY(actualDamageWorld.tryPlayerAction(Direction::Right));
+        QCOMPARE(actualDamageWorld.player().hp, 90);
+
+        GameWorld clampedWorld(5, 5);
+        clampedWorld.setPlayerPosition({2, 2});
+        clampedWorld.player().hp = 99;
+        clampedWorld.player().lifeStealPercent = 1.0;
+        clampedWorld.addEnemy({3, 2});
+
+        QVERIFY(clampedWorld.tryPlayerAction(Direction::Right));
+        QCOMPARE(clampedWorld.player().hp, 100);
     }
 };
 

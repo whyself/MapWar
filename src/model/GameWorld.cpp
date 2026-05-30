@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "CombatSystem.h"
+
 namespace {
 std::pair<int, int> keyFor(Point point)
 {
@@ -63,10 +65,29 @@ int GameWorld::addEnemy(Point position)
 bool GameWorld::tryPlayerAction(Direction direction)
 {
     const Point target = m_player.position + offsetFor(direction);
-    if (m_player.moveCooldownRemainingMs > 0) {
+    const auto enemyAtTarget = std::find_if(m_enemies.begin(), m_enemies.end(), [target](const Unit &enemy) {
+        return enemy.position == target;
+    });
+
+    if (enemyAtTarget != m_enemies.end()) {
+        if (m_player.attackCooldownRemainingMs > 0) {
+            return false;
+        }
+
+        const AttackResult result = CombatSystem::attack(m_player, *enemyAtTarget);
+        m_player.attackCooldownRemainingMs = m_player.attackCooldownMs;
+        if (result.targetKilled) {
+            m_enemies.erase(enemyAtTarget);
+            ++m_tokens;
+            rebuildOccupancy();
+        }
+        return true;
+    }
+
+    if (!m_map.isPassable(target) || isOccupied(target)) {
         return false;
     }
-    if (!m_map.isPassable(target) || isOccupied(target)) {
+    if (m_player.moveCooldownRemainingMs > 0) {
         return false;
     }
 
