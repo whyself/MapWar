@@ -114,6 +114,40 @@ QVariantList GameController::visibleUnits() const
     return units;
 }
 
+QVariantMap GameController::lastCombatEvent() const
+{
+    QVariantMap event;
+    const std::optional<CombatEvent> combatEvent = m_world.lastCombatEvent();
+    if (!combatEvent.has_value()) {
+        return event;
+    }
+
+    event["sequence"] = combatEvent->sequence;
+    event["attackerId"] = combatEvent->attackerId;
+    event["targetId"] = combatEvent->targetId;
+    event["attackerWorldX"] = combatEvent->attackerPosition.x;
+    event["attackerWorldY"] = combatEvent->attackerPosition.y;
+    event["targetWorldX"] = combatEvent->targetPosition.x;
+    event["targetWorldY"] = combatEvent->targetPosition.y;
+
+    switch (combatEvent->direction) {
+    case Direction::Up:
+        event["direction"] = "up";
+        break;
+    case Direction::Down:
+        event["direction"] = "down";
+        break;
+    case Direction::Left:
+        event["direction"] = "left";
+        break;
+    case Direction::Right:
+        event["direction"] = "right";
+        break;
+    }
+
+    return event;
+}
+
 void GameController::act(Direction direction)
 {
     m_world.tryPlayerAction(direction);

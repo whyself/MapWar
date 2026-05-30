@@ -174,6 +174,24 @@ private slots:
         QCOMPARE(world.player().attackCooldownRemainingMs, 350);
     }
 
+    void playerAttackRecordsDirectionalCombatEvent()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+        const int enemyId = world.addEnemy({3, 2});
+
+        QVERIFY(!world.lastCombatEvent().has_value());
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+
+        QVERIFY(world.lastCombatEvent().has_value());
+        QCOMPARE(world.lastCombatEvent()->sequence, 1);
+        QCOMPARE(world.lastCombatEvent()->attackerId, world.player().id);
+        QCOMPARE(world.lastCombatEvent()->targetId, enemyId);
+        QCOMPARE(world.lastCombatEvent()->attackerPosition, Point({2, 2}));
+        QCOMPARE(world.lastCombatEvent()->targetPosition, Point({3, 2}));
+        QCOMPARE(world.lastCombatEvent()->direction, Direction::Right);
+    }
+
     void playerAttackCooldownBlocksRepeatedAttack()
     {
         GameWorld world(5, 5);
@@ -181,7 +199,9 @@ private slots:
         world.addEnemy({3, 2});
 
         QVERIFY(world.tryPlayerAction(Direction::Right));
+        const int sequenceAfterFirstAttack = world.lastCombatEvent()->sequence;
         QVERIFY(!world.tryPlayerAction(Direction::Right));
+        QCOMPARE(world.lastCombatEvent()->sequence, sequenceAfterFirstAttack);
         QCOMPARE(world.enemies().front().hp, 10);
 
         world.tick(350);
@@ -292,13 +312,17 @@ private slots:
     {
         GameWorld hitWorld(6, 5);
         hitWorld.setPlayerPosition({2, 2});
-        hitWorld.addEnemy({3, 2});
+        const int enemyId = hitWorld.addEnemy({3, 2});
 
         hitWorld.tick(500);
         hitWorld.tick(250);
 
         QCOMPARE(hitWorld.player().hp, 97);
         QCOMPARE(hitWorld.enemies().front().attackCooldownRemainingMs, 900);
+        QVERIFY(hitWorld.lastCombatEvent().has_value());
+        QCOMPARE(hitWorld.lastCombatEvent()->attackerId, enemyId);
+        QCOMPARE(hitWorld.lastCombatEvent()->targetId, hitWorld.player().id);
+        QCOMPARE(hitWorld.lastCombatEvent()->direction, Direction::Left);
 
         GameWorld missWorld(6, 5);
         missWorld.setPlayerPosition({2, 2});
@@ -310,6 +334,7 @@ private slots:
 
         QCOMPARE(missWorld.player().hp, 100);
         QCOMPARE(missWorld.enemies().front().attackCooldownRemainingMs, 900);
+        QVERIFY(!missWorld.lastCombatEvent().has_value());
     }
 
     void controllerExposesPlayerHudValues()
@@ -375,6 +400,21 @@ private slots:
         QVERIFY(unit.contains("id"));
         QVERIFY(unit.contains("worldX"));
         QVERIFY(unit.contains("worldY"));
+    }
+
+    void controllerExposesLatestCombatEventForAttackAnimation()
+    {
+        GameController controller;
+        QVERIFY(controller.lastCombatEvent().isEmpty());
+
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({3, 2});
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+
+        const CombatEvent event = *world.lastCombatEvent();
+        QCOMPARE(event.sequence, 1);
+        QCOMPARE(event.direction, Direction::Right);
     }
 };
 

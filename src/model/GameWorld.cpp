@@ -76,6 +76,7 @@ bool GameWorld::tryPlayerAction(Direction direction)
         }
 
         const AttackResult result = CombatSystem::attack(m_player, *enemyAtTarget);
+        recordCombatEvent(m_player, *enemyAtTarget, direction);
         m_player.attackCooldownRemainingMs = m_player.attackCooldownMs;
         if (result.targetKilled) {
             m_enemies.erase(enemyAtTarget);
@@ -107,6 +108,15 @@ void GameWorld::tick(int deltaMs)
         if (enemy.attackState == AttackState::WindingUp && enemy.attackWindupRemainingMs == 0) {
             if (EnemyAiSystem::isAdjacent(enemy.position, m_player.position)) {
                 CombatSystem::attack(enemy, m_player);
+                if (m_player.position.x < enemy.position.x) {
+                    recordCombatEvent(enemy, m_player, Direction::Left);
+                } else if (m_player.position.x > enemy.position.x) {
+                    recordCombatEvent(enemy, m_player, Direction::Right);
+                } else if (m_player.position.y < enemy.position.y) {
+                    recordCombatEvent(enemy, m_player, Direction::Up);
+                } else {
+                    recordCombatEvent(enemy, m_player, Direction::Down);
+                }
             }
             enemy.attackState = AttackState::CoolingDown;
             enemy.attackCooldownRemainingMs = enemy.attackCooldownMs;
@@ -152,6 +162,11 @@ bool GameWorld::isOccupied(Point position) const
     return unitAt(position).has_value();
 }
 
+std::optional<CombatEvent> GameWorld::lastCombatEvent() const
+{
+    return m_lastCombatEvent;
+}
+
 void GameWorld::rebuildOccupancy()
 {
     m_occupancy.clear();
@@ -159,6 +174,18 @@ void GameWorld::rebuildOccupancy()
     for (const Unit &enemy : m_enemies) {
         m_occupancy[keyFor(enemy.position)] = enemy.id;
     }
+}
+
+void GameWorld::recordCombatEvent(const Unit &attacker, const Unit &target, Direction direction)
+{
+    m_lastCombatEvent = CombatEvent{
+        m_nextCombatEventSequence++,
+        attacker.id,
+        target.id,
+        attacker.position,
+        target.position,
+        direction,
+    };
 }
 
 void GameWorld::reduceCooldowns(Unit &unit, int deltaMs)

@@ -31,6 +31,7 @@ public:
     Q_INVOKABLE void update(int deltaMs);
     Q_INVOKABLE QVariantList visibleTiles(int columns, int rows) const;
     Q_INVOKABLE QVariantList visibleUnits() const;
+    Q_INVOKABLE QVariantMap lastCombatEvent() const;
 
 signals:
     void stateChanged();
