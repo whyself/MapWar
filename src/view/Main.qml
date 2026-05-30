@@ -12,11 +12,57 @@ ApplicationWindow {
     property int columns: Math.ceil(width / tileSize) + 2
     property int rows: Math.ceil(height / tileSize) + 2
     property var tiles: []
-    property var units: []
+    property var renderedUnits: []
+    property real renderCameraX: gameController.cameraX
+    property real renderCameraY: gameController.cameraY
+    property real targetCameraX: gameController.cameraX
+    property real targetCameraY: gameController.cameraY
+
+    Behavior on renderCameraX {
+        NumberAnimation {
+            duration: 150
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Behavior on renderCameraY {
+        NumberAnimation {
+            duration: 150
+            easing.type: Easing.OutCubic
+        }
+    }
 
     function refresh() {
-        tiles = gameController.visibleTiles(columns, rows)
-        units = gameController.visibleUnits()
+        targetCameraX = gameController.cameraX
+        targetCameraY = gameController.cameraY
+        renderCameraX = targetCameraX
+        renderCameraY = targetCameraY
+
+        tiles = gameController.visibleTiles(columns + 2, rows + 2)
+        const nextUnits = gameController.visibleUnits()
+        const previousById = ({})
+
+        for (let i = 0; i < renderedUnits.length; ++i) {
+            const rendered = renderedUnits[i]
+            previousById[rendered.id] = rendered
+        }
+
+        const updatedUnits = []
+        for (let j = 0; j < nextUnits.length; ++j) {
+            const unit = nextUnits[j]
+            const previous = previousById[unit.id]
+            const displayX = previous ? previous.displayX : unit.worldX
+            const displayY = previous ? previous.displayY : unit.worldY
+            updatedUnits.push({
+                id: unit.id,
+                type: unit.type,
+                worldX: unit.worldX,
+                worldY: unit.worldY,
+                displayX: displayX,
+                displayY: displayY
+            })
+        }
+        renderedUnits = updatedUnits
         mapCanvas.requestPaint()
     }
 
@@ -37,7 +83,25 @@ ApplicationWindow {
         interval: 33
         running: true
         repeat: true
-        onTriggered: gameController.update(interval)
+        onTriggered: {
+            gameController.update(interval)
+
+            let changed = false
+            for (let i = 0; i < renderedUnits.length; ++i) {
+                const unit = renderedUnits[i]
+                const nextX = unit.displayX + (unit.worldX - unit.displayX) * 0.28
+                const nextY = unit.displayY + (unit.worldY - unit.displayY) * 0.28
+                if (Math.abs(nextX - unit.displayX) > 0.001 || Math.abs(nextY - unit.displayY) > 0.001) {
+                    unit.displayX = nextX
+                    unit.displayY = nextY
+                    changed = true
+                }
+            }
+            if (changed) {
+                renderedUnits = renderedUnits
+                mapCanvas.requestPaint()
+            }
+        }
     }
 
     Rectangle {
@@ -74,10 +138,13 @@ ApplicationWindow {
                 const ctx = getContext("2d")
                 ctx.reset()
 
+                const viewStartX = root.renderCameraX - root.columns / 2
+                const viewStartY = root.renderCameraY - root.rows / 2
+
                 for (let i = 0; i < root.tiles.length; ++i) {
                     const tile = root.tiles[i]
-                    const x = tile.screenX * root.tileSize
-                    const y = tile.screenY * root.tileSize
+                    const x = (tile.worldX - viewStartX) * root.tileSize
+                    const y = (tile.worldY - viewStartY) * root.tileSize
 
                     ctx.fillStyle = tile.type === "floor" ? "#4f8f46" : "#686d70"
                     ctx.fillRect(x, y, root.tileSize, root.tileSize)
@@ -85,13 +152,10 @@ ApplicationWindow {
                     ctx.strokeRect(x, y, root.tileSize, root.tileSize)
                 }
 
-                const centerX = Math.floor(root.columns / 2)
-                const centerY = Math.floor(root.rows / 2)
-
-                for (let j = 0; j < root.units.length; ++j) {
-                    const unit = root.units[j]
-                    const unitX = (centerX + unit.x) * root.tileSize
-                    const unitY = (centerY + unit.y) * root.tileSize
+                for (let j = 0; j < root.renderedUnits.length; ++j) {
+                    const unit = root.renderedUnits[j]
+                    const unitX = (unit.displayX - viewStartX) * root.tileSize
+                    const unitY = (unit.displayY - viewStartY) * root.tileSize
 
                     ctx.fillStyle = unit.type === "player" ? "#2f80ed" : "#d64545"
                     ctx.fillRect(unitX + 4, unitY + 4, root.tileSize - 8, root.tileSize - 8)

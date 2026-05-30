@@ -332,6 +332,50 @@ private slots:
 
         QVERIFY(controller.cameraX() > beforeX);
     }
+
+    void controllerSeedsMoreEnemiesForPrototypePressure()
+    {
+        GameController controller;
+
+        int enemyCount = 0;
+        const QVariantList units = controller.visibleUnits();
+        for (const QVariant &entry : units) {
+            if (entry.toMap().value("type").toString() == "enemy") {
+                ++enemyCount;
+            }
+        }
+
+        QVERIFY(enemyCount >= 8);
+    }
+
+    void controllerUsesLowerStoneDensityNearSpawn()
+    {
+        GameController controller;
+
+        int stoneCount = 0;
+        const QVariantList tiles = controller.visibleTiles(31, 21);
+        for (const QVariant &entry : tiles) {
+            if (entry.toMap().value("type").toString() == "stone") {
+                ++stoneCount;
+            }
+        }
+
+        QVERIFY(stoneCount < 70);
+    }
+
+    void controllerSnapshotsExposeWorldCoordinatesForAnimation()
+    {
+        GameController controller;
+
+        const QVariantMap tile = controller.visibleTiles(1, 1).front().toMap();
+        QVERIFY(tile.contains("worldX"));
+        QVERIFY(tile.contains("worldY"));
+
+        const QVariantMap unit = controller.visibleUnits().front().toMap();
+        QVERIFY(unit.contains("id"));
+        QVERIFY(unit.contains("worldX"));
+        QVERIFY(unit.contains("worldY"));
+    }
 };
 
 QTEST_MAIN(GameWorldTest)

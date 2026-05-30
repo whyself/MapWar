@@ -76,6 +76,8 @@ QVariantList GameController::visibleTiles(int columns, int rows) const
             QVariantMap tile;
             tile["screenX"] = screenX;
             tile["screenY"] = screenY;
+            tile["worldX"] = worldPoint.x;
+            tile["worldY"] = worldPoint.y;
             tile["type"] = m_world.map().tileAt(worldPoint) == TileType::Floor ? "floor" : "stone";
             tiles.append(tile);
         }
@@ -90,16 +92,22 @@ QVariantList GameController::visibleUnits() const
     const Point camera{cameraX(), cameraY()};
 
     QVariantMap player;
+    player["id"] = m_world.player().id;
     player["type"] = "player";
     player["x"] = m_world.player().position.x - camera.x;
     player["y"] = m_world.player().position.y - camera.y;
+    player["worldX"] = m_world.player().position.x;
+    player["worldY"] = m_world.player().position.y;
     units.append(player);
 
     for (const Unit &enemy : m_world.enemies()) {
         QVariantMap unit;
+        unit["id"] = enemy.id;
         unit["type"] = "enemy";
         unit["x"] = enemy.position.x - camera.x;
         unit["y"] = enemy.position.y - camera.y;
+        unit["worldX"] = enemy.position.x;
+        unit["worldY"] = enemy.position.y;
         units.append(unit);
     }
 
@@ -117,7 +125,7 @@ void GameController::seedPrototypeWorld()
     TileMap &map = m_world.map();
     for (int y = 0; y < map.height(); ++y) {
         for (int x = 0; x < map.width(); ++x) {
-            if ((x * 31 + y * 17) % 100 < 15) {
+            if ((x * 31 + y * 17) % 100 < 8) {
                 map.setTile({x, y}, TileType::Stone);
             }
         }
@@ -130,7 +138,20 @@ void GameController::seedPrototypeWorld()
         }
     }
 
-    m_world.addEnemy({spawn.x + 8, spawn.y});
-    m_world.addEnemy({spawn.x - 6, spawn.y + 4});
-    m_world.addEnemy({spawn.x + 5, spawn.y - 5});
+    const QList<Point> enemySpawns = {
+        {spawn.x + 8, spawn.y},
+        {spawn.x - 7, spawn.y + 4},
+        {spawn.x + 5, spawn.y - 6},
+        {spawn.x - 5, spawn.y - 5},
+        {spawn.x + 10, spawn.y + 3},
+        {spawn.x - 9, spawn.y - 2},
+        {spawn.x + 3, spawn.y + 8},
+        {spawn.x - 2, spawn.y + 9},
+        {spawn.x + 11, spawn.y - 5},
+    };
+
+    for (const Point &point : enemySpawns) {
+        map.setTile(point, TileType::Floor);
+        m_world.addEnemy(point);
+    }
 }
