@@ -16,9 +16,14 @@ set(MAPWAR_MODEL_SOURCES
     src/model/Unit.cpp
 )
 
+set(MAPWAR_CONTROLLER_SOURCES
+    src/controller/GameController.cpp
+)
+
 qt_add_executable(MapWar
     src/main.cpp
     ${MAPWAR_MODEL_SOURCES}
+    ${MAPWAR_CONTROLLER_SOURCES}
 )
 
 qt_add_qml_module(MapWar
@@ -43,6 +48,7 @@ qt_add_executable(MapWarTests
     MANUAL_FINALIZATION
     tests/model/tst_gameworld.cpp
     ${MAPWAR_MODEL_SOURCES}
+    ${MAPWAR_CONTROLLER_SOURCES}
 )
 set_target_properties(MapWarTests PROPERTIES WIN32_EXECUTABLE FALSE)
 qt_finalize_target(MapWarTests)

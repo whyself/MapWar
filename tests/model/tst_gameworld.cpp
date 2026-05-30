@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 #include <limits>
 
+#include "controller/GameController.h"
 #include "model/Direction.h"
 #include "model/GameWorld.h"
 #include "model/TileMap.h"
@@ -297,6 +298,27 @@ private slots:
 
         QCOMPARE(missWorld.player().hp, 100);
         QCOMPARE(missWorld.enemies().front().attackCooldownRemainingMs, 900);
+    }
+
+    void controllerExposesPlayerHudValues()
+    {
+        GameController controller;
+
+        QCOMPARE(controller.playerHp(), 100);
+        QCOMPARE(controller.playerMaxHp(), 100);
+        QCOMPARE(controller.playerTokens(), 0);
+    }
+
+    void controllerMovesPlayerAndUpdatesCamera()
+    {
+        GameController controller;
+        const int beforeX = controller.cameraX();
+
+        controller.moveRight();
+        controller.update(400);
+        controller.moveRight();
+
+        QVERIFY(controller.cameraX() > beforeX);
     }
 };
 
