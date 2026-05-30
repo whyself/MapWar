@@ -94,8 +94,8 @@ private slots:
         QCOMPARE(player.hp, 100);
         QCOMPARE(player.maxHp, 100);
         QCOMPARE(player.attackPower, 10);
-        QCOMPARE(player.attackCooldownMs, 600);
-        QCOMPARE(player.moveCooldownMs, 400);
+        QCOMPARE(player.attackCooldownMs, 350);
+        QCOMPARE(player.moveCooldownMs, 220);
         QCOMPARE(player.attackCooldownRemainingMs, 0);
         QCOMPARE(player.moveCooldownRemainingMs, 0);
         QCOMPARE(player.attackWindupRemainingMs, 0);
@@ -143,7 +143,7 @@ private slots:
 
         QVERIFY(moved);
         QCOMPARE(world.player().position, Point({3, 2}));
-        QCOMPARE(world.player().moveCooldownRemainingMs, 400);
+        QCOMPARE(world.player().moveCooldownRemainingMs, 220);
     }
 
     void playerMovementCooldownBlocksRepeatedMovement()
@@ -155,7 +155,7 @@ private slots:
         QVERIFY(!world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.player().position, Point({3, 2}));
 
-        world.tick(400);
+        world.tick(220);
         QVERIFY(world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.player().position, Point({4, 2}));
     }
@@ -171,7 +171,7 @@ private slots:
         QVERIFY(acted);
         QCOMPARE(world.player().position, Point({2, 2}));
         QCOMPARE(world.enemies().front().hp, 10);
-        QCOMPARE(world.player().attackCooldownRemainingMs, 600);
+        QCOMPARE(world.player().attackCooldownRemainingMs, 350);
     }
 
     void playerAttackCooldownBlocksRepeatedAttack()
@@ -184,7 +184,7 @@ private slots:
         QVERIFY(!world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.enemies().front().hp, 10);
 
-        world.tick(600);
+        world.tick(350);
         QVERIFY(world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.enemies().size(), size_t(0));
         QCOMPARE(world.tokens(), 1);
@@ -197,7 +197,7 @@ private slots:
         world.addEnemy({3, 2});
 
         QVERIFY(world.tryPlayerAction(Direction::Right));
-        world.tick(600);
+        world.tick(350);
         QVERIFY(world.tryPlayerAction(Direction::Right));
 
         QVERIFY(world.enemies().empty());
@@ -249,6 +249,18 @@ private slots:
         world.tick(500);
 
         QVERIFY(world.enemies().front().position != Point({4, 2}));
+    }
+
+    void enemyUsesAlternativeStepWhenBestDirectionIsBlocked()
+    {
+        GameWorld world(7, 7);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({5, 2});
+        world.map().setTile({4, 2}, TileType::Stone);
+
+        world.tick(500);
+
+        QVERIFY(world.enemies().front().position == Point({5, 1}) || world.enemies().front().position == Point({5, 3}));
     }
 
     void enemySkipsMoveWhenChosenTargetIsOccupied()

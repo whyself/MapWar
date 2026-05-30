@@ -9,8 +9,8 @@ Unit Unit::createPlayer(int id, Point position)
     unit.hp = 100;
     unit.maxHp = 100;
     unit.attackPower = 10;
-    unit.attackCooldownMs = 600;
-    unit.moveCooldownMs = 400;
+    unit.attackCooldownMs = 350;
+    unit.moveCooldownMs = 220;
     unit.lifeStealPercent = 0.0;
     return unit;
 }

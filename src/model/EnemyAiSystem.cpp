@@ -36,9 +36,15 @@ Point EnemyAiSystem::chooseGreedyStep(const Unit &enemy,
         return manhattan(leftTarget, player.position) < manhattan(rightTarget, player.position);
     });
 
-    const Point chosen = enemy.position + offsetFor(directions.front());
-    if (!map.isPassable(chosen) || isOccupied(chosen)) {
-        return enemy.position;
+    for (Direction direction : directions) {
+        const Point chosen = enemy.position + offsetFor(direction);
+        if (!map.isPassable(chosen)) {
+            continue;
+        }
+        if (isOccupied(chosen)) {
+            return enemy.position;
+        }
+        return chosen;
     }
-    return chosen;
+    return enemy.position;
 }
