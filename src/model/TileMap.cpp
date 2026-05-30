@@ -1,10 +1,15 @@
 #include "TileMap.h"
 
 TileMap::TileMap(int width, int height)
-    : m_width(width)
-    , m_height(height)
-    , m_tiles(static_cast<size_t>(width * height), TileType::Floor)
 {
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+
+    m_width = width;
+    m_height = height;
+    const auto tileCount = static_cast<size_t>(m_width) * static_cast<size_t>(m_height);
+    m_tiles.assign(tileCount, TileType::Floor);
 }
 
 int TileMap::width() const

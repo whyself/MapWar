@@ -1,4 +1,5 @@
 #include <QtTest/QtTest>
+#include <limits>
 
 #include "model/Direction.h"
 #include "model/TileMap.h"
@@ -9,13 +10,57 @@ class GameWorldTest : public QObject
     Q_OBJECT
 
 private slots:
+    void pointsCompareAndAddGridOffsets()
+    {
+        const Point origin{2, 3};
+        const Point same{2, 3};
+        const Point different{3, 3};
+
+        QVERIFY(!(origin != same));
+        QVERIFY(origin != different);
+        QCOMPARE(origin + Point({-1, 4}), Point({1, 7}));
+    }
+
     void tileMapTreatsOutOfBoundsAsBlocked()
     {
         TileMap map(3, 2);
 
+        QCOMPARE(map.width(), 3);
+        QCOMPARE(map.height(), 2);
         QVERIFY(map.inBounds({0, 0}));
         QVERIFY(!map.inBounds({3, 0}));
         QVERIFY(!map.isPassable({3, 0}));
+    }
+
+    void tileMapInitializesCellsAsFloor()
+    {
+        TileMap map(2, 2);
+
+        QCOMPARE(map.tileAt({0, 0}), TileType::Floor);
+        QCOMPARE(map.tileAt({1, 0}), TileType::Floor);
+        QCOMPARE(map.tileAt({0, 1}), TileType::Floor);
+        QCOMPARE(map.tileAt({1, 1}), TileType::Floor);
+    }
+
+    void tileMapInvalidDimensionsCreateEmptyMap()
+    {
+        const QList<QPair<int, int>> invalidSizes = {
+            {0, 5},
+            {5, 0},
+            {-1, 2},
+            {2, -1},
+            {std::numeric_limits<int>::min(), 2},
+        };
+
+        for (const auto &size : invalidSizes) {
+            TileMap map(size.first, size.second);
+
+            QCOMPARE(map.width(), 0);
+            QCOMPARE(map.height(), 0);
+            QVERIFY(!map.inBounds({0, 0}));
+            QCOMPARE(map.tileAt({0, 0}), TileType::Stone);
+            QVERIFY(!map.isPassable({0, 0}));
+        }
     }
 
     void tileMapStoresStoneCells()
@@ -49,6 +94,10 @@ private slots:
         QCOMPARE(player.attackPower, 10);
         QCOMPARE(player.attackCooldownMs, 600);
         QCOMPARE(player.moveCooldownMs, 400);
+        QCOMPARE(player.attackCooldownRemainingMs, 0);
+        QCOMPARE(player.moveCooldownRemainingMs, 0);
+        QCOMPARE(player.attackWindupRemainingMs, 0);
+        QCOMPARE(player.attackState, AttackState::Ready);
         QCOMPARE(player.lifeStealPercent, 0.0);
     }
 
@@ -64,6 +113,10 @@ private slots:
         QCOMPARE(enemy.attackPower, 3);
         QCOMPARE(enemy.attackCooldownMs, 900);
         QCOMPARE(enemy.moveCooldownMs, 500);
+        QCOMPARE(enemy.attackCooldownRemainingMs, 0);
+        QCOMPARE(enemy.moveCooldownRemainingMs, 0);
+        QCOMPARE(enemy.attackWindupRemainingMs, 0);
+        QCOMPARE(enemy.attackState, AttackState::Ready);
         QCOMPARE(enemy.lifeStealPercent, 0.0);
     }
 };

@@ -53,3 +53,17 @@ target_link_libraries(MapWarTests
 target_include_directories(MapWarTests PRIVATE src)
 
 add_test(NAME MapWarTests COMMAND MapWarTests)
+
+if(WIN32)
+    get_target_property(QT_CORE_LOCATION Qt6::Core IMPORTED_LOCATION)
+    if(NOT QT_CORE_LOCATION)
+        get_target_property(QT_CORE_LOCATION Qt6::Core IMPORTED_LOCATION_RELEASE)
+    endif()
+    if(NOT QT_CORE_LOCATION)
+        get_target_property(QT_CORE_LOCATION Qt6::Core IMPORTED_LOCATION_DEBUG)
+    endif()
+    get_filename_component(QT_BIN_DIR "${QT_CORE_LOCATION}" DIRECTORY)
+    set_tests_properties(MapWarTests PROPERTIES
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${QT_BIN_DIR}"
+    )
+endif()
