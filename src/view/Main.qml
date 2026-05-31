@@ -26,6 +26,7 @@ ApplicationWindow {
     function refresh() {
         refreshTilesIfNeeded()
         refreshUnits()
+        syncCameraToRenderedPlayer()
         processCombatEvent()
         mapCanvas.requestPaint()
     }
@@ -70,6 +71,31 @@ ApplicationWindow {
             })
         }
         renderedUnits = updatedUnits
+    }
+
+    function renderedPlayer() {
+        for (let i = 0; i < renderedUnits.length; ++i) {
+            if (renderedUnits[i].type === "player") {
+                return renderedUnits[i]
+            }
+        }
+        return null
+    }
+
+    function syncCameraToRenderedPlayer() {
+        const player = renderedPlayer()
+        if (!player) {
+            return false
+        }
+
+        if (Math.abs(player.displayX - root.renderCameraX) <= 0.001
+                && Math.abs(player.displayY - root.renderCameraY) <= 0.001) {
+            return false
+        }
+
+        root.renderCameraX = player.displayX
+        root.renderCameraY = player.displayY
+        return true
     }
 
     function processCombatEvent() {
@@ -119,14 +145,6 @@ ApplicationWindow {
             processCombatEvent()
 
             let changed = false
-            const cameraNextX = root.renderCameraX + (gameController.cameraX - root.renderCameraX) * 0.35
-            const cameraNextY = root.renderCameraY + (gameController.cameraY - root.renderCameraY) * 0.35
-            if (Math.abs(cameraNextX - root.renderCameraX) > 0.001 || Math.abs(cameraNextY - root.renderCameraY) > 0.001) {
-                root.renderCameraX = cameraNextX
-                root.renderCameraY = cameraNextY
-                changed = true
-            }
-
             for (let i = 0; i < renderedUnits.length; ++i) {
                 const unit = renderedUnits[i]
                 const nextX = unit.displayX + (unit.worldX - unit.displayX) * 0.42
@@ -137,6 +155,8 @@ ApplicationWindow {
                     changed = true
                 }
             }
+
+            changed = syncCameraToRenderedPlayer() || changed
 
             for (const attackerId in attackOffsets) {
                 attackOffsets[attackerId].ttl -= interval
