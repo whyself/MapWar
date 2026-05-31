@@ -18,8 +18,12 @@ ApplicationWindow {
     property int lastTileColumns: 0
     property int lastTileRows: 0
     property int lastCombatSequence: 0
+    property int lastDashSequence: 0
+    property string lastPressedDirection: ""
+    property double lastPressedAt: 0
     property var attackOffsets: ({})
     property var hitEffects: ({})
+    property var dashEffects: ({})
     property real renderCameraX: gameController.cameraX
     property real renderCameraY: gameController.cameraY
 
@@ -28,6 +32,7 @@ ApplicationWindow {
         refreshUnits()
         syncCameraToRenderedPlayer()
         processCombatEvent()
+        processDashEvent()
         mapCanvas.requestPaint()
     }
 
@@ -116,6 +121,22 @@ ApplicationWindow {
         }
     }
 
+    function processDashEvent() {
+        const event = gameController.lastDashEvent()
+        if (!event.sequence || event.sequence === lastDashSequence) {
+            return
+        }
+
+        lastDashSequence = event.sequence
+        dashEffects[event.unitId] = {
+            fromX: event.startWorldX,
+            fromY: event.startWorldY,
+            toX: event.endWorldX,
+            toY: event.endWorldY,
+            ttl: 150
+        }
+    }
+
     function directionVector(direction) {
         if (direction === "up") {
             return { x: 0, y: -1 }
@@ -143,6 +164,7 @@ ApplicationWindow {
             refreshTilesIfNeeded()
             refreshUnits()
             processCombatEvent()
+            processDashEvent()
 
             let changed = false
             for (let i = 0; i < renderedUnits.length; ++i) {
@@ -174,6 +196,14 @@ ApplicationWindow {
                 changed = true
             }
 
+            for (const unitId in dashEffects) {
+                dashEffects[unitId].ttl -= interval
+                if (dashEffects[unitId].ttl <= 0) {
+                    delete dashEffects[unitId]
+                }
+                changed = true
+            }
+
             if (changed) {
                 renderedUnits = renderedUnits
                 mapCanvas.requestPaint()
@@ -192,20 +222,16 @@ ApplicationWindow {
 
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Up || event.key === Qt.Key_W) {
-                    gameController.moveUp()
-                    refresh()
+                    handleDirection("up")
                     event.accepted = true
                 } else if (event.key === Qt.Key_Down || event.key === Qt.Key_S) {
-                    gameController.moveDown()
-                    refresh()
+                    handleDirection("down")
                     event.accepted = true
                 } else if (event.key === Qt.Key_Left || event.key === Qt.Key_A) {
-                    gameController.moveLeft()
-                    refresh()
+                    handleDirection("left")
                     event.accepted = true
                 } else if (event.key === Qt.Key_Right || event.key === Qt.Key_D) {
-                    gameController.moveRight()
-                    refresh()
+                    handleDirection("right")
                     event.accepted = true
                 }
             }
@@ -237,11 +263,20 @@ ApplicationWindow {
                     const unit = root.renderedUnits[j]
                     const attack = root.attackOffsets[unit.id]
                     const hit = root.hitEffects[unit.id]
+                    const dash = root.dashEffects[unit.id]
                     const attackProgress = attack ? Math.max(0, attack.ttl / 120) : 0
                     const leanX = attack ? attack.x * Math.sin(attackProgress * Math.PI) : 0
                     const leanY = attack ? attack.y * Math.sin(attackProgress * Math.PI) : 0
-                    const unitX = (unit.displayX + leanX - viewStartX) * root.tileSize
-                    const unitY = (unit.displayY + leanY - viewStartY) * root.tileSize
+                    let displayX = unit.displayX
+                    let displayY = unit.displayY
+                    if (dash) {
+                        const progress = 1 - Math.max(0, dash.ttl / 150)
+                        const eased = 1 - Math.pow(1 - progress, 3)
+                        displayX = dash.fromX + (dash.toX - dash.fromX) * eased
+                        displayY = dash.fromY + (dash.toY - dash.fromY) * eased
+                    }
+                    const unitX = (displayX + leanX - viewStartX) * root.tileSize
+                    const unitY = (displayY + leanY - viewStartY) * root.tileSize
                     const horizontalLean = Math.abs(leanX) > Math.abs(leanY)
                     const stretch = attack ? Math.sin(attackProgress * Math.PI) * 4 : 0
                     const inset = hit ? 2 : 4
@@ -288,5 +323,76 @@ ApplicationWindow {
                 }
             }
         }
+
+        Rectangle {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 12
+            width: 260
+            height: 232
+            color: "#19211d"
+            border.color: "#33443b"
+            radius: 6
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 6
+
+                Repeater {
+                    model: [
+                        { label: "ATK", key: "attack" },
+                        { label: "HP", key: "maxHp" },
+                        { label: "ASPD", key: "attackSpeed" },
+                        { label: "MSPD", key: "moveSpeed" },
+                        { label: "LS", key: "lifeSteal" },
+                        { label: "DASH", key: "dashCooldown" }
+                    ]
+
+                    Button {
+                        width: parent.width
+                        height: 30
+                        text: modelData.label + " Lv." + gameController.upgradeLevel(modelData.key)
+                              + "  Cost " + gameController.upgradeCost(modelData.key)
+                        onClicked: {
+                            gameController.upgrade(modelData.key)
+                            refresh()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function handleDirection(direction) {
+        const now = Date.now()
+        let dashed = false
+        if (lastPressedDirection === direction && now - lastPressedAt <= 250) {
+            if (direction === "up") {
+                dashed = gameController.dashUp()
+            } else if (direction === "down") {
+                dashed = gameController.dashDown()
+            } else if (direction === "left") {
+                dashed = gameController.dashLeft()
+            } else {
+                dashed = gameController.dashRight()
+            }
+        }
+
+        if (!dashed) {
+            if (direction === "up") {
+                gameController.moveUp()
+            } else if (direction === "down") {
+                gameController.moveDown()
+            } else if (direction === "left") {
+                gameController.moveLeft()
+            } else {
+                gameController.moveRight()
+            }
+        }
+
+        lastPressedDirection = direction
+        lastPressedAt = now
+        refresh()
     }
 }

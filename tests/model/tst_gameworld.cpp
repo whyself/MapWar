@@ -349,6 +349,136 @@ private slots:
         QVERIFY(!missWorld.lastCombatEvent().has_value());
     }
 
+    void worldSpawnsEnemiesOutsideVisibleAreaOverTime()
+    {
+        GameWorld world(80, 80);
+        world.setPlayerPosition({40, 40});
+
+        const size_t before = world.enemies().size();
+        world.tick(5000);
+
+        QVERIFY(world.enemies().size() > before);
+        const Unit &spawned = world.enemies().back();
+        const int distance = std::abs(spawned.position.x - world.player().position.x)
+                + std::abs(spawned.position.y - world.player().position.y);
+        QVERIFY(distance >= 18);
+    }
+
+    void spawnedEnemiesScaleWithElapsedTime()
+    {
+        GameWorld earlyWorld(80, 80);
+        earlyWorld.setPlayerPosition({40, 40});
+        earlyWorld.tick(5000);
+        const Unit early = earlyWorld.enemies().back();
+
+        GameWorld lateWorld(80, 80);
+        lateWorld.setPlayerPosition({40, 40});
+        lateWorld.tick(65000);
+        const Unit late = lateWorld.enemies().back();
+
+        QVERIFY(late.maxHp > early.maxHp);
+        QVERIFY(late.attackPower > early.attackPower);
+    }
+
+    void upgradeCostsIncreaseButAreCapped()
+    {
+        GameWorld world(10, 10);
+
+        QCOMPARE(world.upgradeCost(UpgradeType::AttackPower), 3);
+        world.addTokensForTesting(1000);
+        for (int i = 0; i < 20; ++i) {
+            QVERIFY(world.tryUpgrade(UpgradeType::AttackPower));
+        }
+
+        QCOMPARE(world.upgradeCost(UpgradeType::AttackPower), 25);
+    }
+
+    void playerCanSpendTokensToUpgradeAttributes()
+    {
+        GameWorld world(10, 10);
+        world.addTokensForTesting(20);
+
+        QVERIFY(world.tryUpgrade(UpgradeType::AttackPower));
+        QCOMPARE(world.tokens(), 17);
+        QCOMPARE(world.upgradeLevel(UpgradeType::AttackPower), 1);
+        QCOMPARE(world.player().attackPower, 12);
+
+        QVERIFY(world.tryUpgrade(UpgradeType::MaxHp));
+        QCOMPARE(world.player().maxHp, 120);
+        QCOMPARE(world.player().hp, 120);
+
+        QVERIFY(world.tryUpgrade(UpgradeType::AttackSpeed));
+        QCOMPARE(world.player().attackCooldownMs, 320);
+
+        QVERIFY(world.tryUpgrade(UpgradeType::MoveSpeed));
+        QCOMPARE(world.player().moveCooldownMs, 200);
+
+        QVERIFY(world.tryUpgrade(UpgradeType::LifeSteal));
+        QCOMPARE(world.player().lifeStealPercent, 0.05);
+    }
+
+    void upgradeFailsWhenTokensAreInsufficient()
+    {
+        GameWorld world(10, 10);
+
+        QVERIFY(!world.tryUpgrade(UpgradeType::LifeSteal));
+        QCOMPARE(world.upgradeLevel(UpgradeType::LifeSteal), 0);
+        QCOMPARE(world.player().lifeStealPercent, 0.0);
+    }
+
+    void dashMovesPlayerUpToFiveCellsAndRecordsEvent()
+    {
+        GameWorld world(12, 5);
+        world.setPlayerPosition({2, 2});
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+
+        QCOMPARE(world.player().position, Point({7, 2}));
+        QVERIFY(world.lastDashEvent().has_value());
+        QCOMPARE(world.lastDashEvent()->startPosition, Point({2, 2}));
+        QCOMPARE(world.lastDashEvent()->endPosition, Point({7, 2}));
+        QCOMPARE(world.lastDashEvent()->direction, Direction::Right);
+        QVERIFY(!world.lastDashEvent()->hitEnemy);
+    }
+
+    void dashStopsBeforeObstacle()
+    {
+        GameWorld world(12, 5);
+        world.setPlayerPosition({2, 2});
+        world.map().setTile({5, 2}, TileType::Stone);
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+
+        QCOMPARE(world.player().position, Point({4, 2}));
+    }
+
+    void dashHitsEnemyForDoubleDamageAndStops()
+    {
+        GameWorld world(12, 5);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({5, 2});
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+
+        QCOMPARE(world.player().position, Point({4, 2}));
+        QVERIFY(world.enemies().empty());
+        QCOMPARE(world.tokens(), 1);
+        QVERIFY(world.lastDashEvent()->hitEnemy);
+        QVERIFY(world.lastCombatEvent().has_value());
+        QCOMPARE(world.lastCombatEvent()->direction, Direction::Right);
+    }
+
+    void dashCooldownPreventsRepeatedDash()
+    {
+        GameWorld world(20, 5);
+        world.setPlayerPosition({2, 2});
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+        QVERIFY(!world.tryPlayerDash(Direction::Right));
+        world.tick(1600);
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+    }
+
     void controllerExposesPlayerHudValues()
     {
         GameController controller;
@@ -398,6 +528,20 @@ private slots:
         }
 
         QVERIFY(stoneCount < 70);
+    }
+
+    void mapGenerationIsSeededButNotPatternLocked()
+    {
+        GameController first(1234);
+        GameController sameSeed(1234);
+        GameController differentSeed(5678);
+
+        const QVariantList firstTiles = first.visibleTiles(31, 21);
+        const QVariantList sameTiles = sameSeed.visibleTiles(31, 21);
+        const QVariantList differentTiles = differentSeed.visibleTiles(31, 21);
+
+        QCOMPARE(firstTiles, sameTiles);
+        QVERIFY(firstTiles != differentTiles);
     }
 
     void controllerSnapshotsExposeWorldCoordinatesForAnimation()

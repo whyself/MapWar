@@ -1,10 +1,17 @@
 #include "GameController.h"
 
+#include <QRandomGenerator>
 #include <QVariantMap>
 
 GameController::GameController(QObject *parent)
+    : GameController(0xC0FFEEu, parent)
+{
+}
+
+GameController::GameController(quint32 mapSeed, QObject *parent)
     : QObject(parent)
     , m_world(300, 300)
+    , m_mapSeed(mapSeed)
 {
     seedPrototypeWorld();
 }
@@ -148,18 +155,121 @@ QVariantMap GameController::lastCombatEvent() const
     return event;
 }
 
+QVariantMap GameController::lastDashEvent() const
+{
+    QVariantMap event;
+    const std::optional<DashEvent> dashEvent = m_world.lastDashEvent();
+    if (!dashEvent.has_value()) {
+        return event;
+    }
+
+    event["sequence"] = dashEvent->sequence;
+    event["unitId"] = dashEvent->unitId;
+    event["startWorldX"] = dashEvent->startPosition.x;
+    event["startWorldY"] = dashEvent->startPosition.y;
+    event["endWorldX"] = dashEvent->endPosition.x;
+    event["endWorldY"] = dashEvent->endPosition.y;
+    event["hitEnemy"] = dashEvent->hitEnemy;
+
+    switch (dashEvent->direction) {
+    case Direction::Up:
+        event["direction"] = "up";
+        break;
+    case Direction::Down:
+        event["direction"] = "down";
+        break;
+    case Direction::Left:
+        event["direction"] = "left";
+        break;
+    case Direction::Right:
+        event["direction"] = "right";
+        break;
+    }
+
+    return event;
+}
+
+int GameController::upgradeCost(const QString &type) const
+{
+    return m_world.upgradeCost(upgradeTypeFromString(type));
+}
+
+int GameController::upgradeLevel(const QString &type) const
+{
+    return m_world.upgradeLevel(upgradeTypeFromString(type));
+}
+
+bool GameController::upgrade(const QString &type)
+{
+    const bool upgraded = m_world.tryUpgrade(upgradeTypeFromString(type));
+    if (upgraded) {
+        emit stateChanged();
+    }
+    return upgraded;
+}
+
+bool GameController::dashUp()
+{
+    return dash(Direction::Up);
+}
+
+bool GameController::dashDown()
+{
+    return dash(Direction::Down);
+}
+
+bool GameController::dashLeft()
+{
+    return dash(Direction::Left);
+}
+
+bool GameController::dashRight()
+{
+    return dash(Direction::Right);
+}
+
 void GameController::act(Direction direction)
 {
     m_world.tryPlayerAction(direction);
     emit stateChanged();
 }
 
+bool GameController::dash(Direction direction)
+{
+    const bool dashed = m_world.tryPlayerDash(direction);
+    if (dashed) {
+        emit stateChanged();
+    }
+    return dashed;
+}
+
+UpgradeType GameController::upgradeTypeFromString(const QString &type)
+{
+    if (type == "attack") {
+        return UpgradeType::AttackPower;
+    }
+    if (type == "maxHp") {
+        return UpgradeType::MaxHp;
+    }
+    if (type == "attackSpeed") {
+        return UpgradeType::AttackSpeed;
+    }
+    if (type == "moveSpeed") {
+        return UpgradeType::MoveSpeed;
+    }
+    if (type == "lifeSteal") {
+        return UpgradeType::LifeSteal;
+    }
+    return UpgradeType::DashCooldown;
+}
+
 void GameController::seedPrototypeWorld()
 {
     TileMap &map = m_world.map();
+    QRandomGenerator random(m_mapSeed);
     for (int y = 0; y < map.height(); ++y) {
         for (int x = 0; x < map.width(); ++x) {
-            if ((x * 31 + y * 17) % 100 < 8) {
+            if (random.bounded(100) < 8) {
                 map.setTile({x, y}, TileType::Stone);
             }
         }

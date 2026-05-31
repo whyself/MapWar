@@ -17,6 +17,7 @@ class GameController : public QObject
 
 public:
     explicit GameController(QObject *parent = nullptr);
+    explicit GameController(quint32 mapSeed, QObject *parent = nullptr);
 
     int playerHp() const;
     int playerMaxHp() const;
@@ -32,13 +33,24 @@ public:
     Q_INVOKABLE QVariantList visibleTiles(int columns, int rows) const;
     Q_INVOKABLE QVariantList visibleUnits() const;
     Q_INVOKABLE QVariantMap lastCombatEvent() const;
+    Q_INVOKABLE QVariantMap lastDashEvent() const;
+    Q_INVOKABLE int upgradeCost(const QString &type) const;
+    Q_INVOKABLE int upgradeLevel(const QString &type) const;
+    Q_INVOKABLE bool upgrade(const QString &type);
+    Q_INVOKABLE bool dashUp();
+    Q_INVOKABLE bool dashDown();
+    Q_INVOKABLE bool dashLeft();
+    Q_INVOKABLE bool dashRight();
 
 signals:
     void stateChanged();
 
 private:
     void act(Direction direction);
+    bool dash(Direction direction);
     void seedPrototypeWorld();
+    static UpgradeType upgradeTypeFromString(const QString &type);
 
     GameWorld m_world;
+    quint32 m_mapSeed = 0;
 };
