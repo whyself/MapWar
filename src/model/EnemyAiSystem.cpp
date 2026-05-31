@@ -41,10 +41,9 @@ Point EnemyAiSystem::chooseGreedyStep(const Unit &enemy,
         if (!map.isPassable(chosen)) {
             continue;
         }
-        if (isOccupied(chosen)) {
-            return enemy.position;
+        if (!isOccupied(chosen)) {
+            return chosen;
         }
-        return chosen;
     }
     return enemy.position;
 }

@@ -283,7 +283,7 @@ private slots:
         QVERIFY(world.enemies().front().position == Point({5, 1}) || world.enemies().front().position == Point({5, 3}));
     }
 
-    void enemySkipsMoveWhenChosenTargetIsOccupied()
+    void enemyUsesAlternativeStepWhenBestDirectionIsOccupied()
     {
         GameWorld world(8, 5);
         world.setPlayerPosition({1, 2});
@@ -292,7 +292,19 @@ private slots:
 
         world.tick(500);
 
-        QCOMPARE(world.enemies().front().position, Point({5, 2}));
+        QVERIFY(world.enemies().front().position == Point({5, 1}) || world.enemies().front().position == Point({5, 3}));
+    }
+
+    void enemyUsesAlternativeStepWhenBestDirectionIsOccupiedButSidePathExists()
+    {
+        GameWorld world(8, 6);
+        world.setPlayerPosition({2, 3});
+        world.addEnemy({6, 3});
+        world.addEnemy({5, 3});
+
+        world.tick(500);
+
+        QVERIFY(world.enemies().front().position == Point({6, 2}) || world.enemies().front().position == Point({6, 4}));
     }
 
     void adjacentEnemyDoesNotMoveAndStartsWindup()
