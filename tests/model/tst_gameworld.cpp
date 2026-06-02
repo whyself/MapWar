@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 #include <limits>
+#include <set>
 
 #include "controller/GameController.h"
 #include "model/Direction.h"
@@ -207,7 +208,8 @@ private slots:
         world.tick(350);
         QVERIFY(world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.enemies().size(), size_t(0));
-        QCOMPARE(world.tokens(), 1);
+        QCOMPARE(world.tokens(), 0);
+        QCOMPARE(world.playerExperience(), 6);
     }
 
     void deadEnemyIsRemovedOccupancyClearedAndTokenCountIncrements()
@@ -223,7 +225,10 @@ private slots:
         QVERIFY(world.enemies().empty());
         QVERIFY(!world.isOccupied({3, 2}));
         QVERIFY(!world.unitAt({3, 2}).has_value());
-        QCOMPARE(world.tokens(), 1);
+        QCOMPARE(world.tokens(), 0);
+        QCOMPARE(world.playerExperience(), 6);
+        QVERIFY(world.lastDeathEvent().has_value());
+        QCOMPARE(world.lastDeathEvent()->position, Point({3, 2}));
     }
 
     void lifeStealHealsFromActualDamageDealtAndClampsToMaxHp()
@@ -355,13 +360,38 @@ private slots:
         world.setPlayerPosition({40, 40});
 
         const size_t before = world.enemies().size();
+        world.tick(2500);
+
+        QVERIFY(world.enemies().size() >= before + 3);
+        const Unit &spawned = world.enemies().back();
+        const int distance = std::max(std::abs(spawned.position.x - world.player().position.x),
+                                      std::abs(spawned.position.y - world.player().position.y));
+        QVERIFY(distance >= 14);
+        QVERIFY(distance <= 22);
+    }
+
+    void spawnedEnemiesSurroundPlayerAcrossDirections()
+    {
+        GameWorld world(80, 80);
+        world.setPlayerPosition({40, 40});
+
         world.tick(5000);
 
-        QVERIFY(world.enemies().size() > before);
-        const Unit &spawned = world.enemies().back();
-        const int distance = std::abs(spawned.position.x - world.player().position.x)
-                + std::abs(spawned.position.y - world.player().position.y);
-        QVERIFY(distance >= 18);
+        bool left = false;
+        bool right = false;
+        bool up = false;
+        bool down = false;
+        for (const Unit &enemy : world.enemies()) {
+            left = left || enemy.position.x < world.player().position.x;
+            right = right || enemy.position.x > world.player().position.x;
+            up = up || enemy.position.y < world.player().position.y;
+            down = down || enemy.position.y > world.player().position.y;
+        }
+
+        QVERIFY(left);
+        QVERIFY(right);
+        QVERIFY(up);
+        QVERIFY(down);
     }
 
     void spawnedEnemiesScaleWithElapsedTime()
@@ -380,50 +410,146 @@ private slots:
         QVERIFY(late.attackPower > early.attackPower);
     }
 
-    void upgradeCostsIncreaseButAreCapped()
+    void playerGainsExperienceLevelsAndGetsSkillChoicesEveryThreeLevels()
     {
         GameWorld world(10, 10);
 
-        QCOMPARE(world.upgradeCost(UpgradeType::AttackPower), 3);
-        world.addTokensForTesting(1000);
-        for (int i = 0; i < 20; ++i) {
-            QVERIFY(world.tryUpgrade(UpgradeType::AttackPower));
+        world.addExperienceForTesting(60);
+
+        QVERIFY(world.playerLevel() >= 3);
+        QVERIFY(world.isUpgradeChoicePending());
+        QCOMPARE(world.pendingSkillOptions().size(), size_t(2));
+    }
+
+    void lifeStealSkillCardAddsMeaningfulHealingRate()
+    {
+        GameWorld world(10, 10);
+        world.addExperienceForTesting(60);
+        QVERIFY(world.isUpgradeChoicePending());
+
+        int optionId = 0;
+        for (const SkillUpgradeOption &option : world.pendingSkillOptions()) {
+            if (option.type == SkillUpgradeType::LifeSteal) {
+                optionId = option.id;
+            }
+        }
+        if (optionId == 0) {
+            QSKIP("Generated choices did not include lifesteal for this level.");
         }
 
-        QCOMPARE(world.upgradeCost(UpgradeType::AttackPower), 25);
+        QVERIFY(world.chooseSkillUpgrade(optionId));
+        QCOMPARE(world.lifeStealPercent(), 0.12);
     }
 
-    void playerCanSpendTokensToUpgradeAttributes()
-    {
-        GameWorld world(10, 10);
-        world.addTokensForTesting(20);
-
-        QVERIFY(world.tryUpgrade(UpgradeType::AttackPower));
-        QCOMPARE(world.tokens(), 17);
-        QCOMPARE(world.upgradeLevel(UpgradeType::AttackPower), 1);
-        QCOMPARE(world.player().attackPower, 12);
-
-        QVERIFY(world.tryUpgrade(UpgradeType::MaxHp));
-        QCOMPARE(world.player().maxHp, 120);
-        QCOMPARE(world.player().hp, 120);
-
-        QVERIFY(world.tryUpgrade(UpgradeType::AttackSpeed));
-        QCOMPARE(world.player().attackCooldownMs, 320);
-
-        QVERIFY(world.tryUpgrade(UpgradeType::MoveSpeed));
-        QCOMPARE(world.player().moveCooldownMs, 200);
-
-        QVERIFY(world.tryUpgrade(UpgradeType::LifeSteal));
-        QCOMPARE(world.player().lifeStealPercent, 0.05);
-    }
-
-    void upgradeFailsWhenTokensAreInsufficient()
+    void poisonAndThornsCardsAreBalancedButStillVisible()
     {
         GameWorld world(10, 10);
 
-        QVERIFY(!world.tryUpgrade(UpgradeType::LifeSteal));
-        QCOMPARE(world.upgradeLevel(UpgradeType::LifeSteal), 0);
-        QCOMPARE(world.player().lifeStealPercent, 0.0);
+        while (!world.isUpgradeChoicePending()) {
+            world.addExperienceForTesting(60);
+        }
+
+        int poisonOption = 0;
+        int thornsOption = 0;
+        for (const SkillUpgradeOption &option : world.pendingSkillOptions()) {
+            if (option.type == SkillUpgradeType::Poison) {
+                poisonOption = option.id;
+            }
+            if (option.type == SkillUpgradeType::Thorns) {
+                thornsOption = option.id;
+            }
+        }
+
+        if (poisonOption != 0) {
+            QVERIFY(world.chooseSkillUpgrade(poisonOption));
+            QCOMPARE(world.poisonDamagePerSecond(), 10);
+        } else if (thornsOption != 0) {
+            QVERIFY(world.chooseSkillUpgrade(thornsOption));
+            QCOMPARE(world.thornsPercent(), 0.12);
+        } else {
+            QSKIP("Generated choices did not include poison or thorns for this level.");
+        }
+    }
+
+    void skillUpgradeChoicesAreRandomizedAcrossRuns()
+    {
+        std::set<std::pair<int, int>> choicePairs;
+
+        for (int run = 0; run < 24; ++run) {
+            GameWorld world(10, 10);
+            world.addExperienceForTesting(60);
+            QVERIFY(world.isUpgradeChoicePending());
+            QCOMPARE(world.pendingSkillOptions().size(), size_t(2));
+
+            const int first = static_cast<int>(world.pendingSkillOptions()[0].type);
+            const int second = static_cast<int>(world.pendingSkillOptions()[1].type);
+            QVERIFY(first != second);
+            choicePairs.insert({first, second});
+        }
+
+        QVERIFY(choicePairs.size() > 1);
+    }
+
+    void normalPlayerAttackAppliesPoison()
+    {
+        GameWorld world(5, 5);
+        world.setPlayerPosition({2, 2});
+        world.addPoisonDamageForTesting(10);
+        world.addEnemy({3, 2});
+
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+
+        QVERIFY(!world.enemies().empty());
+        QCOMPARE(world.enemies().front().poisonDps, 10);
+        QVERIFY(world.enemies().front().poisonRemainingMs > 0);
+    }
+
+    void choosingSkillUpgradeClearsPendingChoiceAndImprovesSkill()
+    {
+        GameWorld world(10, 10);
+        world.addExperienceForTesting(60);
+
+        QVERIFY(world.isUpgradeChoicePending());
+        const int optionId = world.pendingSkillOptions().front().id;
+        QVERIFY(world.chooseSkillUpgrade(optionId));
+        QVERIFY(!world.isUpgradeChoicePending());
+        QVERIFY(world.pendingSkillOptions().empty());
+    }
+
+    void skillCardsOnlyImproveSkillsNotBaseStats()
+    {
+        GameWorld world(10, 10);
+        world.addExperienceForTesting(60);
+        QVERIFY(world.isUpgradeChoicePending());
+
+        const int attack = world.player().attackPower;
+        const int maxHp = world.player().maxHp;
+        const int attackCooldown = world.player().attackCooldownMs;
+        const int moveCooldown = world.player().moveCooldownMs;
+
+        QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
+        QCOMPARE(world.player().attackPower, attack);
+        QCOMPARE(world.player().maxHp, maxHp);
+        QCOMPARE(world.player().attackCooldownMs, attackCooldown);
+        QCOMPARE(world.player().moveCooldownMs, moveCooldown);
+    }
+
+    void playerDiesAtZeroHpAndWorldStopsAcceptingMovement()
+    {
+        GameWorld world(6, 5);
+        world.setPlayerPosition({2, 2});
+        world.addEnemy({3, 2});
+        world.player().hp = 1;
+
+        world.tick(500);
+        world.tick(250);
+
+        QVERIFY(world.isPlayerDead());
+        QVERIFY(world.lastDeathEvent().has_value());
+        QCOMPARE(world.lastDeathEvent()->unitId, world.player().id);
+        const Point deadPosition = world.player().position;
+        QVERIFY(!world.tryPlayerAction(Direction::Left));
+        QCOMPARE(world.player().position, deadPosition);
     }
 
     void dashMovesPlayerUpToFiveCellsAndRecordsEvent()
@@ -462,7 +588,8 @@ private slots:
 
         QCOMPARE(world.player().position, Point({4, 2}));
         QVERIFY(world.enemies().empty());
-        QCOMPARE(world.tokens(), 1);
+        QCOMPARE(world.tokens(), 0);
+        QVERIFY(world.playerExperience() > 0);
         QVERIFY(world.lastDashEvent()->hitEnemy);
         QVERIFY(world.lastCombatEvent().has_value());
         QCOMPARE(world.lastCombatEvent()->direction, Direction::Right);
@@ -477,6 +604,74 @@ private slots:
         QVERIFY(!world.tryPlayerDash(Direction::Right));
         world.tick(1600);
         QVERIFY(world.tryPlayerDash(Direction::Right));
+    }
+
+    void explosionCanBeCastWithoutEnemies()
+    {
+        GameWorld world(10, 10);
+
+        QVERIFY(world.tryPlayerExplosion());
+        QVERIFY(world.explosionCooldownRemainingMs() > 0);
+    }
+
+    void farEnemiesDoNotChaseUntilPlayerIsInVision()
+    {
+        GameWorld world(50, 50);
+        world.setPlayerPosition({10, 10});
+        world.addEnemy({30, 10});
+        const Point start = world.enemies().front().position;
+
+        world.tick(500);
+
+        QCOMPARE(world.enemies().front().position, start);
+    }
+
+    void advancedDashPiercesAndDamagesMultipleEnemies()
+    {
+        GameWorld world(20, 5);
+        world.setPlayerPosition({2, 2});
+        world.addExperienceForTesting(2000);
+        while (world.isUpgradeChoicePending()) {
+            int dashOption = 0;
+            for (const SkillUpgradeOption &option : world.pendingSkillOptions()) {
+                if (option.type == SkillUpgradeType::Dash) {
+                    dashOption = option.id;
+                }
+            }
+            QVERIFY(world.chooseSkillUpgrade(dashOption == 0 ? world.pendingSkillOptions().front().id : dashOption));
+            if (!world.hasAdvancedDash()) {
+                world.addExperienceForTesting(2000);
+            }
+        }
+        QVERIFY(world.hasAdvancedDash());
+        world.addEnemy({4, 2});
+        world.addEnemy({6, 2});
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+
+        QVERIFY(world.enemies().size() <= 1);
+    }
+
+    void explosionStartsAtHigherMultiplierAndUpgradeScalesMore()
+    {
+        GameWorld world(10, 10);
+
+        QCOMPARE(world.explosionDamageMultiplier(), 1.5);
+        world.addExperienceForTesting(60);
+        QVERIFY(world.isUpgradeChoicePending());
+
+        int optionId = 0;
+        for (const SkillUpgradeOption &option : world.pendingSkillOptions()) {
+            if (option.type == SkillUpgradeType::Explosion) {
+                optionId = option.id;
+            }
+        }
+        if (optionId == 0) {
+            QSKIP("Generated choices did not include explosion for this level.");
+        }
+
+        QVERIFY(world.chooseSkillUpgrade(optionId));
+        QVERIFY(world.explosionDamageMultiplier() == 1.8 || world.explosionRange() > 1);
     }
 
     void controllerExposesPlayerHudValues()
@@ -562,6 +757,7 @@ private slots:
     {
         GameController controller;
         QVERIFY(controller.lastCombatEvent().isEmpty());
+        QVERIFY(controller.lastDeathEvent().isEmpty());
 
         GameWorld world(5, 5);
         world.setPlayerPosition({2, 2});
@@ -571,6 +767,20 @@ private slots:
         const CombatEvent event = *world.lastCombatEvent();
         QCOMPARE(event.sequence, 1);
         QCOMPARE(event.direction, Direction::Right);
+    }
+
+    void controllerExposesProgressionAndSkillStatus()
+    {
+        GameController controller;
+
+        QCOMPARE(controller.playerLevel(), 1);
+        QCOMPARE(controller.playerExperience(), 0);
+        QVERIFY(controller.playerExperienceToNextLevel() > 0);
+        QVERIFY(!controller.playerDead());
+        QVERIFY(!controller.upgradeChoicePending());
+        const QVariantMap status = controller.skillStatus();
+        QVERIFY(status.value("dashCooldownMs").toInt() > 0);
+        QVERIFY(status.value("explosionCooldownMs").toInt() > 0);
     }
 };
 

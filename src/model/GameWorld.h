@@ -29,6 +29,13 @@ struct DashEvent
     bool hitEnemy = false;
 };
 
+struct DeathEvent
+{
+    int sequence = 0;
+    int unitId = 0;
+    Point position;
+};
+
 enum class UpgradeType
 {
     AttackPower,
@@ -37,6 +44,22 @@ enum class UpgradeType
     MoveSpeed,
     LifeSteal,
     DashCooldown
+};
+
+enum class SkillUpgradeType
+{
+    LifeSteal,
+    Dash,
+    Explosion,
+    Thorns,
+    Poison
+};
+
+struct SkillUpgradeOption
+{
+    int id = 0;
+    SkillUpgradeType type = SkillUpgradeType::LifeSteal;
+    int amount = 1;
 };
 
 class GameWorld
@@ -51,27 +74,59 @@ public:
     const std::vector<Unit> &enemies() const;
     int tokens() const;
     void addTokensForTesting(int tokens);
+    void addExperienceForTesting(int experience);
+    int playerLevel() const;
+    int playerExperience() const;
+    int playerExperienceToNextLevel() const;
+    bool isPlayerDead() const;
+    bool isUpgradeChoicePending() const;
+    int dashCooldownMs() const;
+    int dashCooldownRemainingMs() const;
+    int dashDistance() const;
+    double dashDamageMultiplier() const;
+    int explosionCooldownMs() const;
+    int explosionCooldownRemainingMs() const;
+    int explosionRange() const;
+    double explosionDamageMultiplier() const;
+    double lifeStealPercent() const;
+    double thornsPercent() const;
+    int poisonDamagePerSecond() const;
+    bool hasAdvancedExplosion() const;
+    bool hasAdvancedDash() const;
+    const std::vector<SkillUpgradeOption> &pendingSkillOptions() const;
+    void addPoisonDamageForTesting(int damagePerSecond);
     int upgradeLevel(UpgradeType type) const;
     int upgradeCost(UpgradeType type) const;
     bool tryUpgrade(UpgradeType type);
+    bool chooseSkillUpgrade(int optionId);
 
     void setPlayerPosition(Point position);
     int addEnemy(Point position);
     bool tryPlayerAction(Direction direction);
     bool tryPlayerDash(Direction direction);
+    bool tryPlayerExplosion();
     void tick(int deltaMs);
     std::optional<int> unitAt(Point position) const;
     bool isOccupied(Point position) const;
     std::optional<CombatEvent> lastCombatEvent() const;
     std::optional<DashEvent> lastDashEvent() const;
+    std::optional<DeathEvent> lastDeathEvent() const;
 
 private:
     void rebuildOccupancy();
     void recordCombatEvent(const Unit &attacker, const Unit &target, Direction direction);
     void recordDashEvent(Point start, Point end, Direction direction, bool hitEnemy);
+    void recordDeathEvent(const Unit &unit);
     void updateEnemySpawning(int deltaMs);
     bool spawnScaledEnemy();
+    void spawnEnemyWave();
     Unit createScaledEnemy(int id, Point position) const;
+    void awardExperience(int amount);
+    void applyLevelUp();
+    void createSkillUpgradeChoices();
+    void applySkillUpgrade(const SkillUpgradeOption &option);
+    bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
+    void updatePoisons(int deltaMs);
     static void reduceCooldowns(Unit &unit, int deltaMs);
 
     TileMap m_map;
@@ -82,12 +137,31 @@ private:
     std::map<UpgradeType, int> m_upgradeLevels;
     int m_nextCombatEventSequence = 1;
     int m_nextDashEventSequence = 1;
+    int m_nextDeathEventSequence = 1;
     int m_dashCooldownMs = 1600;
     int m_dashCooldownRemainingMs = 0;
+    int m_dashDistance = 5;
+    double m_dashDamageMultiplier = 2.0;
+    bool m_dashPierces = false;
+    int m_explosionCooldownMs = 4200;
+    int m_explosionCooldownRemainingMs = 0;
+    int m_explosionRange = 1;
+    double m_explosionDamageMultiplier = 1.5;
+    bool m_explosionAdvanced = false;
+    double m_thornsPercent = 0.0;
+    int m_poisonDamagePerSecond = 0;
+    int m_playerLevel = 1;
+    int m_playerExperience = 0;
+    int m_playerExperienceToNextLevel = 20;
+    bool m_playerDead = false;
+    bool m_upgradeChoicePending = false;
+    int m_nextSkillOptionId = 1;
     int m_elapsedMs = 0;
-    int m_spawnCooldownRemainingMs = 5000;
+    int m_spawnCooldownRemainingMs = 2500;
     int m_spawnCursor = 0;
+    std::vector<SkillUpgradeOption> m_pendingSkillOptions;
     std::optional<CombatEvent> m_lastCombatEvent;
     std::optional<DashEvent> m_lastDashEvent;
+    std::optional<DeathEvent> m_lastDeathEvent;
     std::map<std::pair<int, int>, int> m_occupancy;
 };

@@ -31,6 +31,31 @@ int GameController::playerTokens() const
     return m_world.tokens();
 }
 
+int GameController::playerLevel() const
+{
+    return m_world.playerLevel();
+}
+
+int GameController::playerExperience() const
+{
+    return m_world.playerExperience();
+}
+
+int GameController::playerExperienceToNextLevel() const
+{
+    return m_world.playerExperienceToNextLevel();
+}
+
+bool GameController::playerDead() const
+{
+    return m_world.isPlayerDead();
+}
+
+bool GameController::upgradeChoicePending() const
+{
+    return m_world.isUpgradeChoicePending();
+}
+
 int GameController::cameraX() const
 {
     return m_world.player().position.x;
@@ -105,6 +130,9 @@ QVariantList GameController::visibleUnits() const
     player["y"] = m_world.player().position.y - camera.y;
     player["worldX"] = m_world.player().position.x;
     player["worldY"] = m_world.player().position.y;
+    player["hp"] = m_world.player().hp;
+    player["maxHp"] = m_world.player().maxHp;
+    player["level"] = m_world.playerLevel();
     units.append(player);
 
     for (const Unit &enemy : m_world.enemies()) {
@@ -115,6 +143,11 @@ QVariantList GameController::visibleUnits() const
         unit["y"] = enemy.position.y - camera.y;
         unit["worldX"] = enemy.position.x;
         unit["worldY"] = enemy.position.y;
+        unit["hp"] = enemy.hp;
+        unit["maxHp"] = enemy.maxHp;
+        unit["level"] = enemy.level;
+        unit["poisonDps"] = enemy.poisonDps;
+        unit["poisonRemainingMs"] = enemy.poisonRemainingMs;
         units.append(unit);
     }
 
@@ -189,6 +222,21 @@ QVariantMap GameController::lastDashEvent() const
     return event;
 }
 
+QVariantMap GameController::lastDeathEvent() const
+{
+    QVariantMap event;
+    const std::optional<DeathEvent> deathEvent = m_world.lastDeathEvent();
+    if (!deathEvent.has_value()) {
+        return event;
+    }
+
+    event["sequence"] = deathEvent->sequence;
+    event["unitId"] = deathEvent->unitId;
+    event["worldX"] = deathEvent->position.x;
+    event["worldY"] = deathEvent->position.y;
+    return event;
+}
+
 int GameController::upgradeCost(const QString &type) const
 {
     return m_world.upgradeCost(upgradeTypeFromString(type));
@@ -206,6 +254,89 @@ bool GameController::upgrade(const QString &type)
         emit stateChanged();
     }
     return upgraded;
+}
+
+QVariantList GameController::skillUpgradeOptions() const
+{
+    QVariantList options;
+    for (const SkillUpgradeOption &option : m_world.pendingSkillOptions()) {
+        QVariantMap item;
+        item["id"] = option.id;
+        switch (option.type) {
+        case SkillUpgradeType::LifeSteal:
+            item["type"] = "lifeSteal";
+            item["title"] = m_world.lifeStealPercent() <= 0.0 ? "解锁吸血" : "强化吸血";
+            item["description"] = "吸血率 +12%，最高 80%。当前 " + QString::number(static_cast<int>(m_world.lifeStealPercent() * 100)) + "%。";
+            break;
+        case SkillUpgradeType::Dash:
+            item["type"] = "dash";
+            item["title"] = m_world.hasAdvancedDash() ? "强化贯穿冲刺" : "强化冲刺";
+            item["description"] = m_world.playerLevel() >= 20 && !m_world.hasAdvancedDash()
+                    ? "异化：冲刺贯穿路径内所有敌人。"
+                    : "冷却 -0.24秒，距离最高 9 格，之后伤害倍率 +0.30。";
+            break;
+        case SkillUpgradeType::Explosion:
+            item["type"] = "explosion";
+            item["title"] = m_world.hasAdvancedExplosion() ? "强化五重爆炸" : "强化爆炸";
+            item["description"] = m_world.playerLevel() >= 20 && !m_world.hasAdvancedExplosion()
+                    ? "异化：中心和上下左右同时产生 5 个爆炸。"
+                    : "冷却 -0.36秒，范围最高 3 格，伤害倍率 +0.30。";
+            break;
+        case SkillUpgradeType::Thorns:
+            item["type"] = "thorns";
+            item["title"] = "强化反伤";
+            item["description"] = "受击时反弹本次伤害的 12%，最高 60%。当前 " + QString::number(static_cast<int>(m_world.thornsPercent() * 100)) + "%。";
+            break;
+        case SkillUpgradeType::Poison:
+            item["type"] = "poison";
+            item["title"] = "强化毒素";
+            item["description"] = "命中敌人后附加 3 秒中毒，每秒伤害 +10，最高 60。当前每秒 " + QString::number(m_world.poisonDamagePerSecond()) + "。";
+            break;
+        }
+        options.append(item);
+    }
+    return options;
+}
+
+bool GameController::chooseSkillUpgrade(int optionId)
+{
+    const bool upgraded = m_world.chooseSkillUpgrade(optionId);
+    if (upgraded) {
+        emit stateChanged();
+    }
+    return upgraded;
+}
+
+QVariantMap GameController::skillStatus() const
+{
+    QVariantMap status;
+    status["attackPower"] = m_world.player().attackPower;
+    status["maxHp"] = m_world.player().maxHp;
+    status["attackCooldownMs"] = m_world.player().attackCooldownMs;
+    status["moveCooldownMs"] = m_world.player().moveCooldownMs;
+    status["lifeStealPercent"] = m_world.lifeStealPercent();
+    status["dashCooldownMs"] = m_world.dashCooldownMs();
+    status["dashCooldownRemainingMs"] = m_world.dashCooldownRemainingMs();
+    status["dashDistance"] = m_world.dashDistance();
+    status["dashDamageMultiplier"] = m_world.dashDamageMultiplier();
+    status["explosionCooldownMs"] = m_world.explosionCooldownMs();
+    status["explosionCooldownRemainingMs"] = m_world.explosionCooldownRemainingMs();
+    status["explosionRange"] = m_world.explosionRange();
+    status["explosionDamageMultiplier"] = m_world.explosionDamageMultiplier();
+    status["thornsPercent"] = m_world.thornsPercent();
+    status["poisonDamagePerSecond"] = m_world.poisonDamagePerSecond();
+    status["advancedDash"] = m_world.hasAdvancedDash();
+    status["advancedExplosion"] = m_world.hasAdvancedExplosion();
+    return status;
+}
+
+bool GameController::explosion()
+{
+    const bool exploded = m_world.tryPlayerExplosion();
+    if (exploded) {
+        emit stateChanged();
+    }
+    return exploded;
 }
 
 bool GameController::dashUp()

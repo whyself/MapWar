@@ -12,6 +12,11 @@ class GameController : public QObject
     Q_PROPERTY(int playerHp READ playerHp NOTIFY stateChanged)
     Q_PROPERTY(int playerMaxHp READ playerMaxHp NOTIFY stateChanged)
     Q_PROPERTY(int playerTokens READ playerTokens NOTIFY stateChanged)
+    Q_PROPERTY(int playerLevel READ playerLevel NOTIFY stateChanged)
+    Q_PROPERTY(int playerExperience READ playerExperience NOTIFY stateChanged)
+    Q_PROPERTY(int playerExperienceToNextLevel READ playerExperienceToNextLevel NOTIFY stateChanged)
+    Q_PROPERTY(bool playerDead READ playerDead NOTIFY stateChanged)
+    Q_PROPERTY(bool upgradeChoicePending READ upgradeChoicePending NOTIFY stateChanged)
     Q_PROPERTY(int cameraX READ cameraX NOTIFY stateChanged)
     Q_PROPERTY(int cameraY READ cameraY NOTIFY stateChanged)
 
@@ -22,6 +27,11 @@ public:
     int playerHp() const;
     int playerMaxHp() const;
     int playerTokens() const;
+    int playerLevel() const;
+    int playerExperience() const;
+    int playerExperienceToNextLevel() const;
+    bool playerDead() const;
+    bool upgradeChoicePending() const;
     int cameraX() const;
     int cameraY() const;
 
@@ -34,9 +44,14 @@ public:
     Q_INVOKABLE QVariantList visibleUnits() const;
     Q_INVOKABLE QVariantMap lastCombatEvent() const;
     Q_INVOKABLE QVariantMap lastDashEvent() const;
+    Q_INVOKABLE QVariantMap lastDeathEvent() const;
     Q_INVOKABLE int upgradeCost(const QString &type) const;
     Q_INVOKABLE int upgradeLevel(const QString &type) const;
     Q_INVOKABLE bool upgrade(const QString &type);
+    Q_INVOKABLE QVariantList skillUpgradeOptions() const;
+    Q_INVOKABLE bool chooseSkillUpgrade(int optionId);
+    Q_INVOKABLE QVariantMap skillStatus() const;
+    Q_INVOKABLE bool explosion();
     Q_INVOKABLE bool dashUp();
     Q_INVOKABLE bool dashDown();
     Q_INVOKABLE bool dashLeft();
