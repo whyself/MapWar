@@ -410,13 +410,13 @@ private slots:
         QVERIFY(late.attackPower > early.attackPower);
     }
 
-    void playerGainsExperienceLevelsAndGetsSkillChoicesEveryThreeLevels()
+    void playerGainsExperienceLevelsAndGetsSkillChoicesEveryFiveLevels()
     {
         GameWorld world(10, 10);
 
-        world.addExperienceForTesting(60);
+        world.addExperienceForTesting(130);
 
-        QVERIFY(world.playerLevel() >= 3);
+        QVERIFY(world.playerLevel() >= 5);
         QVERIFY(world.isUpgradeChoicePending());
         QCOMPARE(world.pendingSkillOptions().size(), size_t(2));
     }
@@ -424,7 +424,7 @@ private slots:
     void lifeStealSkillCardAddsMeaningfulHealingRate()
     {
         GameWorld world(10, 10);
-        world.addExperienceForTesting(60);
+        world.addExperienceForTesting(130);
         QVERIFY(world.isUpgradeChoicePending());
 
         int optionId = 0;
@@ -438,7 +438,7 @@ private slots:
         }
 
         QVERIFY(world.chooseSkillUpgrade(optionId));
-        QCOMPARE(world.lifeStealPercent(), 0.12);
+        QCOMPARE(world.lifeStealPercent(), 0.20);
     }
 
     void poisonAndThornsCardsAreBalancedButStillVisible()
@@ -462,10 +462,10 @@ private slots:
 
         if (poisonOption != 0) {
             QVERIFY(world.chooseSkillUpgrade(poisonOption));
-            QCOMPARE(world.poisonDamagePerSecond(), 10);
+            QCOMPARE(world.poisonDamagePerSecond(), 25);
         } else if (thornsOption != 0) {
             QVERIFY(world.chooseSkillUpgrade(thornsOption));
-            QCOMPARE(world.thornsPercent(), 0.12);
+            QCOMPARE(world.thornsPercent(), 0.40);
         } else {
             QSKIP("Generated choices did not include poison or thorns for this level.");
         }
@@ -477,7 +477,7 @@ private slots:
 
         for (int run = 0; run < 24; ++run) {
             GameWorld world(10, 10);
-            world.addExperienceForTesting(60);
+            world.addExperienceForTesting(130);
             QVERIFY(world.isUpgradeChoicePending());
             QCOMPARE(world.pendingSkillOptions().size(), size_t(2));
 
@@ -507,7 +507,7 @@ private slots:
     void choosingSkillUpgradeClearsPendingChoiceAndImprovesSkill()
     {
         GameWorld world(10, 10);
-        world.addExperienceForTesting(60);
+        world.addExperienceForTesting(130);
 
         QVERIFY(world.isUpgradeChoicePending());
         const int optionId = world.pendingSkillOptions().front().id;
@@ -519,7 +519,7 @@ private slots:
     void skillCardsOnlyImproveSkillsNotBaseStats()
     {
         GameWorld world(10, 10);
-        world.addExperienceForTesting(60);
+        world.addExperienceForTesting(130);
         QVERIFY(world.isUpgradeChoicePending());
 
         const int attack = world.player().attackPower;
@@ -602,7 +602,7 @@ private slots:
 
         QVERIFY(world.tryPlayerDash(Direction::Right));
         QVERIFY(!world.tryPlayerDash(Direction::Right));
-        world.tick(1600);
+        world.tick(1200);
         QVERIFY(world.tryPlayerDash(Direction::Right));
     }
 
@@ -657,7 +657,7 @@ private slots:
         GameWorld world(10, 10);
 
         QCOMPARE(world.explosionDamageMultiplier(), 1.5);
-        world.addExperienceForTesting(60);
+        world.addExperienceForTesting(130);
         QVERIFY(world.isUpgradeChoicePending());
 
         int optionId = 0;
@@ -671,7 +671,7 @@ private slots:
         }
 
         QVERIFY(world.chooseSkillUpgrade(optionId));
-        QVERIFY(world.explosionDamageMultiplier() == 1.8 || world.explosionRange() > 1);
+        QVERIFY(world.explosionDamageMultiplier() == 2.1 || world.explosionRange() > 1);
     }
 
     void controllerExposesPlayerHudValues()

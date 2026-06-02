@@ -266,31 +266,43 @@ QVariantList GameController::skillUpgradeOptions() const
         case SkillUpgradeType::LifeSteal:
             item["type"] = "lifeSteal";
             item["title"] = m_world.lifeStealPercent() <= 0.0 ? "解锁吸血" : "强化吸血";
-            item["description"] = "吸血率 +12%，最高 80%。当前 " + QString::number(static_cast<int>(m_world.lifeStealPercent() * 100)) + "%。";
+            item["description"] = "吸血率 +20%，最高 100%。当前 " + QString::number(static_cast<int>(m_world.lifeStealPercent() * 100)) + "%。";
             break;
         case SkillUpgradeType::Dash:
             item["type"] = "dash";
-            item["title"] = m_world.hasAdvancedDash() ? "强化贯穿冲刺" : "强化冲刺";
-            item["description"] = m_world.playerLevel() >= 20 && !m_world.hasAdvancedDash()
-                    ? "异化：冲刺贯穿路径内所有敌人。"
-                    : "冷却 -0.24秒，距离最高 9 格，之后伤害倍率 +0.30。";
+            if (option.amount == 2) {
+                item["title"] = "异化：超频闪击";
+                item["description"] = "冲刺极致突破！击杀敌人 100% 重置冲刺冷却，最大距离 +1 格。";
+            } else if (m_world.playerLevel() % 20 == 0 && !m_world.hasAdvancedDash()) {
+                item["title"] = "异化：贯穿冲刺";
+                item["description"] = "异化：冲刺贯穿路径内所有敌人（击杀返还50%冷却，每穿过一人伤害倍率 +0.5）。";
+            } else {
+                item["title"] = m_world.hasAdvancedDash() ? "强化贯穿冲刺" : "强化冲刺";
+                item["description"] = "冷却 -0.30秒，距离最高 9 格，之后伤害倍率 +0.50。";
+            }
             break;
         case SkillUpgradeType::Explosion:
             item["type"] = "explosion";
-            item["title"] = m_world.hasAdvancedExplosion() ? "强化五重爆炸" : "强化爆炸";
-            item["description"] = m_world.playerLevel() >= 20 && !m_world.hasAdvancedExplosion()
-                    ? "异化：中心和上下左右同时产生 5 个爆炸。"
-                    : "冷却 -0.36秒，范围最高 3 格，伤害倍率 +0.30。";
+            if (option.amount == 2) {
+                item["title"] = "异化：大崩灭";
+                item["description"] = "核爆坍塌！5重爆炸的波及范围均 +1，且中心点伤害倍率 +1.0。";
+            } else if (m_world.playerLevel() % 20 == 0 && !m_world.hasAdvancedExplosion()) {
+                item["title"] = "异化：五重爆炸";
+                item["description"] = "异化：中心和上下左右同时产生 5 个爆炸（支持多重伤害叠加）。";
+            } else {
+                item["title"] = m_world.hasAdvancedExplosion() ? "强化五重爆炸" : "强化爆炸";
+                item["description"] = "冷却 -0.50秒，范围最高 3 格，伤害倍率 +0.60。";
+            }
             break;
         case SkillUpgradeType::Thorns:
             item["type"] = "thorns";
             item["title"] = "强化反伤";
-            item["description"] = "受击时反弹本次伤害的 12%，最高 60%。当前 " + QString::number(static_cast<int>(m_world.thornsPercent() * 100)) + "%。";
+            item["description"] = "受击时反弹本次伤害的 40%，最高 200%。当前 " + QString::number(static_cast<int>(m_world.thornsPercent() * 100)) + "%。";
             break;
         case SkillUpgradeType::Poison:
             item["type"] = "poison";
             item["title"] = "强化毒素";
-            item["description"] = "命中敌人后附加 3 秒中毒，每秒伤害 +10，最高 60。当前每秒 " + QString::number(m_world.poisonDamagePerSecond()) + "。";
+            item["description"] = "命中敌人后附加 3 秒中毒，每秒伤害 +25，最高 150。当前每秒 " + QString::number(m_world.poisonDamagePerSecond()) + "。";
             break;
         }
         options.append(item);
