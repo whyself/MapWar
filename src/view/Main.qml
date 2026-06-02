@@ -8,7 +8,7 @@ ApplicationWindow {
     visible: true
     title: "MapWar"
 
-    property int tileSize: 32
+    property int tileSize: 42
     property int columns: Math.ceil(width / tileSize) + 2
     property int rows: Math.ceil(height / tileSize) + 2
     property var tiles: []
@@ -30,11 +30,12 @@ ApplicationWindow {
     property var thornsEffects: ({})
     property var thornsBursts: []
     property var skillCards: []
+    property var currentSkillStatus: ({})
     property real renderCameraX: gameController.cameraX
     property real renderCameraY: gameController.cameraY
 
     function skillStatusValue() {
-        return gameController.skillStatus()
+        return currentSkillStatus
     }
 
     function refresh() {
@@ -44,6 +45,7 @@ ApplicationWindow {
         processCombatEvent()
         processDashEvent()
         processDeathEvent()
+        currentSkillStatus = gameController.skillStatus()
         skillCards = gameController.upgradeChoicePending ? gameController.skillUpgradeOptions() : []
         mapCanvas.requestPaint()
     }
@@ -180,7 +182,7 @@ ApplicationWindow {
         deathEffects[event.unitId] = {
             worldX: event.worldX,
             worldY: event.worldY,
-            ttl: 520
+            ttl: 260
         }
     }
 
@@ -265,6 +267,7 @@ ApplicationWindow {
             return
         }
         gameController.chooseSkillUpgrade(skillCards[index].id)
+        inputLayer.forceActiveFocus()
         refresh()
     }
 
@@ -286,6 +289,7 @@ ApplicationWindow {
             processCombatEvent()
             processDashEvent()
             processDeathEvent()
+            root.currentSkillStatus = gameController.skillStatus()
             root.skillCards = gameController.upgradeChoicePending ? gameController.skillUpgradeOptions() : []
 
             let changed = false
@@ -365,11 +369,25 @@ ApplicationWindow {
         }
     }
 
+    Shortcut { sequence: "W"; onActivated: root.moveDirection("up") }
+    Shortcut { sequence: "Up"; onActivated: root.moveDirection("up") }
+    Shortcut { sequence: "S"; onActivated: root.moveDirection("down") }
+    Shortcut { sequence: "Down"; onActivated: root.moveDirection("down") }
+    Shortcut { sequence: "A"; onActivated: root.moveDirection("left") }
+    Shortcut { sequence: "Left"; onActivated: root.moveDirection("left") }
+    Shortcut { sequence: "D"; onActivated: root.moveDirection("right") }
+    Shortcut { sequence: "Right"; onActivated: root.moveDirection("right") }
     Shortcut { sequence: "Space"; onActivated: root.triggerDash() }
     Shortcut { sequence: "E"; onActivated: root.triggerExplosion() }
     Shortcut { sequence: "1"; onActivated: root.chooseCard(0) }
     Shortcut { sequence: "2"; onActivated: root.chooseCard(1) }
-    Shortcut { sequence: "Esc"; onActivated: root.paused = !root.paused }
+    Shortcut {
+        sequence: "Esc"
+        onActivated: {
+            root.paused = !root.paused
+            inputLayer.forceActiveFocus()
+        }
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -517,13 +535,14 @@ ApplicationWindow {
 
                 for (const deathId in root.deathEffects) {
                     const dead = root.deathEffects[deathId]
-                    const progress = 1 - Math.max(0, dead.ttl / 520)
-                    const size = root.tileSize * (1 - progress * 0.7)
-                    const x = (dead.worldX + 0.5 - viewStartX) * root.tileSize - size / 2
-                    const y = (dead.worldY + 0.5 - viewStartY) * root.tileSize - size / 2
-                    ctx.globalAlpha = Math.max(0, dead.ttl / 520)
-                    ctx.fillStyle = "#ff4949"
-                    ctx.fillRect(x, y, size, size)
+                    const progress = 1 - Math.max(0, dead.ttl / 260)
+                    const centerX = (dead.worldX + 0.5 - viewStartX) * root.tileSize
+                    const centerY = (dead.worldY + 0.5 - viewStartY) * root.tileSize
+                    const alpha = Math.max(0, dead.ttl / 260)
+                    const squareSize = root.tileSize * (0.95 - progress * 0.2)
+                    ctx.globalAlpha = alpha
+                    ctx.fillStyle = "#ffffff"
+                    ctx.fillRect(centerX - squareSize / 2, centerY - squareSize / 2, squareSize, squareSize)
                     ctx.globalAlpha = 1
                 }
             }
@@ -580,14 +599,14 @@ ApplicationWindow {
                 SkillCooldownBar {
                     width: parent.width
                     label: "空格 冲刺"
-                    cooldownMs: root.skillStatusValue().dashCooldownMs
-                    remainingMs: root.skillStatusValue().dashCooldownRemainingMs
+                    cooldownMs: root.currentSkillStatus.dashCooldownMs || 1
+                    remainingMs: root.currentSkillStatus.dashCooldownRemainingMs || 0
                 }
                 SkillCooldownBar {
                     width: parent.width
                     label: "E 爆炸"
-                    cooldownMs: root.skillStatusValue().explosionCooldownMs
-                    remainingMs: root.skillStatusValue().explosionCooldownRemainingMs
+                    cooldownMs: root.currentSkillStatus.explosionCooldownMs || 1
+                    remainingMs: root.currentSkillStatus.explosionCooldownRemainingMs || 0
                 }
                 Text { color: "#9eb4a8"; font.pixelSize: 12; text: "反伤 " + Math.round(root.skillStatusValue().thornsPercent * 100) + "%  毒 " + root.skillStatusValue().poisonDamagePerSecond + "/秒" }
                 Text { color: "#9eb4a8"; font.pixelSize: 12; text: "吸血 " + Math.round(root.skillStatusValue().lifeStealPercent * 100) + "%  面向 " + root.facingDirection }

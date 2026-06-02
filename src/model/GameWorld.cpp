@@ -538,8 +538,8 @@ void GameWorld::updateEnemySpawning(int deltaMs)
 
 void GameWorld::spawnEnemyWave()
 {
-    const int targetEnemyCount = std::min(140, 28 + m_elapsedMs / 4000);
-    const int waveSize = std::min(10, 5 + m_elapsedMs / 15000);
+    const int targetEnemyCount = std::min(420, (28 + m_elapsedMs / 4000) * 3);
+    const int waveSize = std::min(30, (5 + m_elapsedMs / 15000) * 3);
     for (int i = 0; i < waveSize && static_cast<int>(m_enemies.size()) < targetEnemyCount; ++i) {
         spawnScaledEnemy();
     }
@@ -564,7 +564,7 @@ bool GameWorld::spawnScaledEnemy()
         const int cursor = m_spawnCursor++;
         const int radius = minDistance + (cursor % (maxDistance - minDistance + 1));
         const Point direction = directions[(cursor / 3) % directions.size()];
-        const int tangent = ((cursor * 5) % 7) - 3;
+        const int tangent = (direction.x != 0 && direction.y != 0) ? 0 : ((cursor * 5) % 7) - 3;
 
         Point candidate{
             m_player.position.x + direction.x * radius + (direction.y != 0 ? tangent : 0),

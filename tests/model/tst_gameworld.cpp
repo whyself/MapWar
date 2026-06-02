@@ -362,7 +362,7 @@ private slots:
         const size_t before = world.enemies().size();
         world.tick(2500);
 
-        QVERIFY(world.enemies().size() >= before + 3);
+        QVERIFY(world.enemies().size() >= before + 12);
         const Unit &spawned = world.enemies().back();
         const int distance = std::max(std::abs(spawned.position.x - world.player().position.x),
                                       std::abs(spawned.position.y - world.player().position.y));
@@ -707,7 +707,7 @@ private slots:
             }
         }
 
-        QVERIFY(enemyCount >= 8);
+        QVERIFY(enemyCount >= 24);
     }
 
     void controllerUsesLowerStoneDensityNearSpawn()
