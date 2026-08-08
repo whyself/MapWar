@@ -72,6 +72,20 @@ private slots:
         QVERIFY(world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.score(), std::int64_t(30));
     }
+
+    void experienceMultiplierClampsAndAccumulatesFractionalRewards()
+    {
+        GameWorld world(8, 8);
+        world.setExperienceMultiplier(0.01);
+        QCOMPARE(world.experienceMultiplier(), 0.1);
+        for (int i = 0; i < 10; ++i) world.addExperienceForTesting(1);
+        QCOMPARE(world.playerExperience(), 1);
+
+        world.setExperienceMultiplier(20.0);
+        QCOMPARE(world.experienceMultiplier(), 10.0);
+        world.addExperienceForTesting(1);
+        QCOMPARE(world.playerExperience(), 11);
+    }
 };
 
 QTEST_MAIN(ProgressionTest)

@@ -3,6 +3,10 @@
 #include "SnapshotMapper.h"
 
 #include <QRandomGenerator>
+#include <QDateTime>
+#include <QSettings>
+
+#include <algorithm>
 
 GameController::GameController(QObject *parent)
     : GameController(QRandomGenerator::global()->generate(), parent)
@@ -57,6 +61,26 @@ bool GameController::upgradeChoicePending() const
     return m_world.isUpgradeChoicePending();
 }
 
+bool GameController::victory() const
+{
+    return m_world.isVictory();
+}
+
+double GameController::experienceMultiplier() const
+{
+    return m_world.experienceMultiplier();
+}
+
+int GameController::elapsedMs() const
+{
+    return m_world.elapsedMs();
+}
+
+QString GameController::victoryCompletedAt() const
+{
+    return m_victoryCompletedAt;
+}
+
 int GameController::cameraX() const
 {
     return m_world.player().position.x;
@@ -90,6 +114,7 @@ void GameController::moveRight()
 void GameController::update(int deltaMs)
 {
     m_world.tick(deltaMs);
+    recordVictoryIfNeeded();
     emit stateChanged();
 }
 
@@ -203,6 +228,7 @@ QVariantList GameController::bossAttackTelegraphs() const
 bool GameController::explosion()
 {
     const bool exploded = m_world.tryPlayerExplosion();
+    recordVictoryIfNeeded();
     if (exploded) {
         emit stateChanged();
     }
@@ -232,16 +258,90 @@ bool GameController::dashRight()
 void GameController::act(Direction direction)
 {
     m_world.tryPlayerAction(direction);
+    recordVictoryIfNeeded();
     emit stateChanged();
 }
 
 bool GameController::dash(Direction direction)
 {
     const bool dashed = m_world.tryPlayerDash(direction);
+    recordVictoryIfNeeded();
     if (dashed) {
         emit stateChanged();
     }
     return dashed;
+}
+
+void GameController::startNewGame(double experienceMultiplier)
+{
+    m_mapSeed = QRandomGenerator::global()->generate();
+    m_world = GameWorld(300, 300, m_mapSeed);
+    m_world.setExperienceMultiplier(experienceMultiplier);
+    m_victoryRecorded = false;
+    m_victoryCompletedAt.clear();
+    seedPrototypeWorld();
+    emit stateChanged();
+}
+
+QVariantList GameController::topScores() const
+{
+    QSettings settings(QStringLiteral("MapWar"), QStringLiteral("MapWar"));
+    QVariantList scores;
+    const int count = settings.beginReadArray(QStringLiteral("topScores"));
+    for (int i = 0; i < count; ++i) {
+        settings.setArrayIndex(i);
+        QVariantMap item;
+        item[QStringLiteral("completedAt")] = settings.value(QStringLiteral("completedAt")).toString();
+        item[QStringLiteral("experienceMultiplier")] = settings.value(QStringLiteral("experienceMultiplier"), 1.0).toDouble();
+        item[QStringLiteral("score")] = settings.value(QStringLiteral("score"), 0).toLongLong();
+        item[QStringLiteral("clearTimeMs")] = settings.value(QStringLiteral("clearTimeMs"), 0).toInt();
+        scores.append(item);
+    }
+    settings.endArray();
+    return scores;
+}
+
+void GameController::recordVictoryIfNeeded()
+{
+    if (!m_world.isVictory() || m_victoryRecorded) return;
+    m_victoryRecorded = true;
+    m_victoryCompletedAt = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+
+    QVariantList scores = topScores();
+    QVariantMap current;
+    current[QStringLiteral("completedAt")] = m_victoryCompletedAt;
+    current[QStringLiteral("experienceMultiplier")] = m_world.experienceMultiplier();
+    current[QStringLiteral("score")] = static_cast<qlonglong>(m_world.score());
+    current[QStringLiteral("clearTimeMs")] = m_world.elapsedMs();
+    scores.append(current);
+    std::sort(scores.begin(), scores.end(), [](const QVariant &left, const QVariant &right) {
+        const QVariantMap a = left.toMap();
+        const QVariantMap b = right.toMap();
+        const qlonglong aScore = a.value(QStringLiteral("score")).toLongLong();
+        const qlonglong bScore = b.value(QStringLiteral("score")).toLongLong();
+        if (aScore != bScore) return aScore > bScore;
+        return a.value(QStringLiteral("clearTimeMs")).toInt()
+            < b.value(QStringLiteral("clearTimeMs")).toInt();
+    });
+    while (scores.size() > 3) scores.removeLast();
+    saveTopScores(scores);
+}
+
+void GameController::saveTopScores(const QVariantList &scores) const
+{
+    QSettings settings(QStringLiteral("MapWar"), QStringLiteral("MapWar"));
+    settings.remove(QStringLiteral("topScores"));
+    settings.beginWriteArray(QStringLiteral("topScores"));
+    for (int i = 0; i < scores.size(); ++i) {
+        settings.setArrayIndex(i);
+        const QVariantMap item = scores.at(i).toMap();
+        settings.setValue(QStringLiteral("completedAt"), item.value(QStringLiteral("completedAt")));
+        settings.setValue(QStringLiteral("experienceMultiplier"), item.value(QStringLiteral("experienceMultiplier")));
+        settings.setValue(QStringLiteral("score"), item.value(QStringLiteral("score")));
+        settings.setValue(QStringLiteral("clearTimeMs"), item.value(QStringLiteral("clearTimeMs")));
+    }
+    settings.endArray();
+    settings.sync();
 }
 
 UpgradeType GameController::upgradeTypeFromString(const QString &type)

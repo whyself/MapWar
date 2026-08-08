@@ -10,6 +10,13 @@ ApplicationWindow {
     title: "MapWar"
 
     readonly property var controller: gameController
+    property string screenState: "menu"
+    property real selectedExperienceMultiplier: 1.0
+    property real musicVolume: 0.7
+    property real effectsVolume: 0.7
+    property bool mediaMuted: false
+    property bool historyVisible: false
+    property var historyRecords: []
     property int tileSize: 42
     property int columns: Math.ceil(width / tileSize) + 2
     property int rows: Math.ceil(height / tileSize) + 2
@@ -59,6 +66,48 @@ ApplicationWindow {
         currentBoss = gameController.activeBoss()
         bossAttackWarnings = gameController.bossAttackTelegraphs()
         gameScene.requestPaint()
+    }
+
+    function resetRunPresentation() {
+        renderedUnits = []
+        attackOffsets = ({})
+        hitEffects = ({})
+        dashEffects = ({})
+        deathEffects = ({})
+        explosionEffects = []
+        thornsEffects = ({})
+        thornsBursts = []
+        retributionFlashes = []
+        lastCombatSequence = 0
+        lastDashSequence = 0
+        lastDeathSequence = 0
+        lastRetributionSequence = 0
+        tileCameraX = 2147483647
+        tileCameraY = 2147483647
+        lastTileColumns = 0
+        lastTileRows = 0
+        facingDirection = "right"
+        dashInputLockedUntilMs = 0
+        renderCameraX = gameController.cameraX
+        renderCameraY = gameController.cameraY
+        refresh()
+    }
+
+    function startGame() {
+        gameController.startNewGame(selectedExperienceMultiplier)
+        paused = false
+        historyVisible = false
+        screenState = "playing"
+        resetRunPresentation()
+        gameScene.forceActiveFocus()
+    }
+
+    function returnToMenu() {
+        paused = false
+        screenState = "menu"
+        historyVisible = false
+        historyRecords = gameController.topScores()
+        gameScene.resetInputState()
     }
 
     function refreshTilesIfNeeded() {
@@ -207,7 +256,7 @@ ApplicationWindow {
     }
 
     function moveDirection(direction) {
-        if (paused || gameController.playerDead || gameController.upgradeChoicePending) return
+        if (screenState !== "playing" || paused || gameController.playerDead || gameController.upgradeChoicePending) return
         facingDirection = direction
         if (direction === "up") gameController.moveUp()
         else if (direction === "down") gameController.moveDown()
@@ -217,7 +266,7 @@ ApplicationWindow {
     }
 
     function triggerDash(direction) {
-        if (paused || gameController.playerDead || gameController.upgradeChoicePending
+        if (screenState !== "playing" || paused || gameController.playerDead || gameController.upgradeChoicePending
                 || Date.now() < dashInputLockedUntilMs) return
         facingDirection = direction
         let dashed = false
@@ -248,7 +297,7 @@ ApplicationWindow {
     }
 
     function triggerExplosion() {
-        if (paused || gameController.playerDead || gameController.upgradeChoicePending) return
+        if (screenState !== "playing" || paused || gameController.playerDead || gameController.upgradeChoicePending) return
         if (gameController.explosion()) addExplosionEffects()
         refresh()
     }
@@ -325,16 +374,23 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        historyRecords = gameController.topScores()
         refresh()
-        gameScene.forceActiveFocus()
     }
 
     Timer {
         interval: 33
-        running: true
+        running: root.screenState === "playing"
         repeat: true
         onTriggered: {
             if (!root.paused) gameController.update(interval)
+            if (gameController.victory) {
+                root.historyRecords = gameController.topScores()
+                root.screenState = "victory"
+                gameScene.resetInputState()
+                root.refresh()
+                return
+            }
             root.refreshUnits()
             root.processCombatEvent()
             root.processDashEvent()
@@ -351,11 +407,13 @@ ApplicationWindow {
         }
     }
 
-    Shortcut { sequence: "E"; onActivated: root.triggerExplosion() }
-    Shortcut { sequence: "1"; onActivated: root.chooseCard(0) }
-    Shortcut { sequence: "2"; onActivated: root.chooseCard(1) }
-    Shortcut { sequence: "3"; onActivated: root.chooseCard(2) }
+    Shortcut { enabled: root.screenState === "playing"; sequence: "E"; onActivated: root.triggerExplosion() }
+    Shortcut { enabled: root.screenState === "playing"; sequence: "1"; onActivated: root.chooseCard(0) }
+    Shortcut { enabled: root.screenState === "playing"; sequence: "2"; onActivated: root.chooseCard(1) }
+    Shortcut { enabled: root.screenState === "playing"; sequence: "3"; onActivated: root.chooseCard(2) }
     Shortcut {
+        enabled: root.screenState === "playing"
+            && !gameController.upgradeChoicePending && !gameController.playerDead
         sequence: "Esc"
         onActivated: {
             root.paused = !root.paused
@@ -370,6 +428,7 @@ ApplicationWindow {
         GameScene {
             id: gameScene
             anchors.fill: parent
+            enabled: root.screenState === "playing"
             tileSize: root.tileSize
             columns: root.columns
             rows: root.rows
@@ -391,6 +450,7 @@ ApplicationWindow {
         }
 
         HudPanel {
+            visible: root.screenState !== "menu"
             anchors.fill: parent
             gameController: root.controller
             skillStatus: root.currentSkillStatus
@@ -398,6 +458,7 @@ ApplicationWindow {
         }
 
         BossHealthBar {
+            visible: root.screenState !== "menu" && Object.keys(root.currentBoss).length > 0
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: 12
@@ -405,7 +466,7 @@ ApplicationWindow {
         }
 
         SkillCardOverlay {
-            visible: gameController.upgradeChoicePending
+            visible: root.screenState === "playing" && gameController.upgradeChoicePending
             anchors.fill: parent
             cards: root.skillCards
             onCardChosen: optionId => root.chooseCardById(optionId)
@@ -417,20 +478,55 @@ ApplicationWindow {
         }
 
         PauseOverlay {
-            visible: root.paused && !gameController.upgradeChoicePending && !gameController.playerDead
+            visible: root.screenState === "playing" && root.paused
+                && !gameController.upgradeChoicePending && !gameController.playerDead
             anchors.centerIn: parent
         }
 
         GameOverOverlay {
-            visible: gameController.playerDead
+            visible: root.screenState === "playing" && gameController.playerDead
             anchors.fill: parent
             deathCount: gameController.playerDeathCount
             onRespawnRequested: {
                 if (gameController.respawn()) {
+                    root.paused = false
                     gameScene.forceActiveFocus()
                     root.refresh()
                 }
             }
+        }
+
+        VictoryOverlay {
+            visible: root.screenState === "victory"
+            anchors.fill: parent
+            score: gameController.score
+            deathCount: gameController.playerDeathCount
+            clearTimeMs: gameController.elapsedMs
+            experienceMultiplier: gameController.experienceMultiplier
+            completedAt: gameController.victoryCompletedAt
+            onMenuRequested: root.returnToMenu()
+            onReplayRequested: root.startGame()
+        }
+
+        StartMenu {
+            visible: root.screenState === "menu"
+            anchors.fill: parent
+            experienceMultiplier: root.selectedExperienceMultiplier
+            musicVolume: root.musicVolume
+            effectsVolume: root.effectsVolume
+            muted: root.mediaMuted
+            historyRecords: root.historyRecords
+            historyVisible: root.historyVisible
+            onStartRequested: root.startGame()
+            onHistoryRequested: {
+                root.historyRecords = gameController.topScores()
+                root.historyVisible = true
+            }
+            onHistoryBackRequested: root.historyVisible = false
+            onExperienceMultiplierSelected: value => root.selectedExperienceMultiplier = value
+            onMusicVolumeSelected: value => root.musicVolume = value
+            onEffectsVolumeSelected: value => root.effectsVolume = value
+            onMutedSelected: value => root.mediaMuted = value
         }
     }
 }

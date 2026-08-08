@@ -47,6 +47,8 @@ Unit Unit::createBoss(int id, Point position, int maxHp)
     unit.footprintSize = BalanceConfig::bossSize;
     unit.hp = maxHp;
     unit.maxHp = maxHp;
+    if (maxHp == BalanceConfig::level100BossHp) unit.level = 100;
+    else if (maxHp == BalanceConfig::level50BossHp) unit.level = 50;
     unit.experienceReward = 0;
     unit.attackPower = BalanceConfig::bossAttackPower;
     unit.bossAreaDamage = BalanceConfig::bossAreaDamageForMaxHp(maxHp);

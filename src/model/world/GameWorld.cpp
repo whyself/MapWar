@@ -119,6 +119,27 @@ bool GameWorld::isPlayerDead() const
     return m_playerDead;
 }
 
+bool GameWorld::isVictory() const
+{
+    return m_victory;
+}
+
+int GameWorld::elapsedMs() const
+{
+    return m_elapsedMs;
+}
+
+double GameWorld::experienceMultiplier() const
+{
+    return m_experienceMultiplier;
+}
+
+void GameWorld::setExperienceMultiplier(double multiplier)
+{
+    m_experienceMultiplier = std::clamp(multiplier, 0.1, 10.0);
+    m_experienceRemainder = 0.0;
+}
+
 bool GameWorld::isUpgradeChoicePending() const
 {
     return m_upgradeChoicePending;
@@ -324,6 +345,7 @@ void GameWorld::damageBossForTesting(int id, int, int damage)
     const int previous = boss.hp;
     boss.hp = std::max(0, boss.hp - damage);
     addScoreForPlayerFactionDamage(Faction::Player, previous - boss.hp);
+    if (previous > 0 && boss.hp == 0) handleBossDeath(boss);
     m_bosses.erase(std::remove_if(m_bosses.begin(), m_bosses.end(), [](const Unit &u) { return u.hp <= 0; }), m_bosses.end());
     rebuildOccupancy();
 }
@@ -370,7 +392,7 @@ int GameWorld::addEnemy(Point position)
 
 bool GameWorld::tryPlayerAction(Direction direction)
 {
-    if (m_playerDead || m_upgradeChoicePending) {
+    if (m_playerDead || m_victory || m_upgradeChoicePending) {
         return false;
     }
 
@@ -422,7 +444,7 @@ bool GameWorld::tryPlayerAction(Direction direction)
 
 bool GameWorld::tryPlayerDash(Direction direction)
 {
-    if (m_playerDead || m_upgradeChoicePending || !m_skills.dashUnlocked
+    if (m_playerDead || m_victory || m_upgradeChoicePending || !m_skills.dashUnlocked
             || m_skills.dashCooldownRemainingMs > 0) {
         return false;
     }
@@ -488,6 +510,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
                 if (killed) {
                     killedAnyEnemy = true;
                     m_bosses.erase(bossAtTarget);
+                    if (m_victory) break;
                 }
             }
             if (m_skills.piercingLance) {
@@ -530,7 +553,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
 
 bool GameWorld::tryPlayerExplosion()
 {
-    if (m_playerDead || m_upgradeChoicePending || !m_skills.explosionUnlocked
+    if (m_playerDead || m_victory || m_upgradeChoicePending || !m_skills.explosionUnlocked
             || m_skills.explosionCooldownRemainingMs > 0) {
         return false;
     }
@@ -603,6 +626,7 @@ bool GameWorld::tryPlayerExplosion()
             m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * explosionDamageMultiplier())));
             if (damageBoss(m_player, *boss, Direction::Right)) {
                 boss = m_bosses.erase(boss);
+                if (m_victory) break;
                 continue;
             }
         }
@@ -619,6 +643,7 @@ bool GameWorld::tryPlayerExplosion()
 
 void GameWorld::tick(int deltaMs)
 {
+    if (m_victory) return;
     if (m_player.poisonDps > 0 && m_player.poisonRemainingMs > 0) {
         const int active = std::min(deltaMs, m_player.poisonRemainingMs);
         const int scaled = m_player.poisonDps * active + m_player.poisonDamageRemainder;
@@ -647,8 +672,11 @@ void GameWorld::tick(int deltaMs)
     m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownRemainingMs - deltaMs);
     m_skills.explosionCooldownRemainingMs = std::max(0, m_skills.explosionCooldownRemainingMs - deltaMs);
     updatePoisons(deltaMs);
+    if (m_victory) return;
     updateAllies(deltaMs);
+    if (m_victory) return;
     updateBosses(deltaMs);
+    if (m_victory) return;
     for (Unit &enemy : m_enemies) {
         reduceCooldowns(enemy, deltaMs);
         Unit *target = &m_player;
@@ -715,6 +743,7 @@ void GameWorld::tick(int deltaMs)
         m_enemies.erase(removed, m_enemies.end());
         rebuildOccupancy();
     }
+    spawnBossForReachedLevel();
     updateEnemySpawning(deltaMs);
     flushPendingEliteWaves();
 }
@@ -807,6 +836,7 @@ void GameWorld::updateAllies(int deltaMs)
         reduceCooldowns(ally, deltaMs);
         if (ally.moveCooldownRemainingMs == 0 && ally.attackCooldownRemainingMs == 0) {
             stepAlly(ally);
+            if (m_victory) break;
         }
     }
     m_allies.erase(std::remove_if(m_allies.begin(), m_allies.end(), [](const Unit &ally) {
@@ -833,6 +863,7 @@ void GameWorld::stepAlly(Unit &ally)
         }
     }
     for (Unit &boss : m_bosses) {
+        if (m_victory) break;
         for (Point cell : occupiedCells(boss)) {
             const int distance = std::abs(cell.x - ally.position.x) + std::abs(cell.y - ally.position.y);
             if (boss.hp > 0 && distance < nearestDistance) {
@@ -859,7 +890,7 @@ void GameWorld::stepAlly(Unit &ally)
             rebuildOccupancy();
         }
         if (bossTarget != nullptr && result.targetKilled) {
-            recordDeathEvent(*bossTarget);
+            handleBossDeath(*bossTarget);
             const int id = bossTarget->id;
             m_bosses.erase(std::remove_if(m_bosses.begin(), m_bosses.end(), [id](const Unit &boss) {
                 return boss.id == id;
@@ -933,6 +964,7 @@ void GameWorld::updateBosses(int deltaMs)
             if (boss.bossAreaWindupRemainingMs == 0) {
                 applyBossAreaAttack(boss);
                 boss.bossAreaCooldownRemainingMs = BalanceConfig::bossAreaCooldownMs;
+                if (m_victory) break;
             }
         } else {
             boss.bossAreaCooldownRemainingMs -= deltaMs;
@@ -953,6 +985,7 @@ void GameWorld::updateBosses(int deltaMs)
                     if (ally != m_allies.end()) CombatSystem::attack(boss, *ally);
                 }
                 boss.bossContactCooldownRemainingMs = BalanceConfig::bossContactCooldownMs;
+                if (m_victory) break;
             }
         } else boss.bossContactCooldownRemainingMs = std::max(0, boss.bossContactCooldownRemainingMs - deltaMs);
 
@@ -1109,6 +1142,14 @@ void GameWorld::handleEnemyDeath(const Unit &enemy, UnitKind killerKind)
     }
 }
 
+void GameWorld::handleBossDeath(const Unit &boss)
+{
+    recordDeathEvent(boss);
+    if (boss.level == 100 && boss.maxHp == BalanceConfig::level100BossHp) {
+        m_victory = true;
+    }
+}
+
 bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction)
 {
     const AttackResult result = CombatSystem::attack(attacker, *enemy);
@@ -1135,7 +1176,7 @@ bool GameWorld::damageBoss(Unit &attacker, Unit &boss, Direction direction)
         boss.poisonRemainingMs = BalanceConfig::poisonDurationMs;
         boss.poisonOwnerId = m_player.id;
     }
-    if (result.targetKilled) recordDeathEvent(boss);
+    if (result.targetKilled) handleBossDeath(boss);
     return result.targetKilled;
 }
 
@@ -1152,7 +1193,8 @@ int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
         attacker.hp = std::max(0, attacker.hp - reflected);
         addScoreForPlayerFactionDamage(Faction::Player, previousHp - attacker.hp);
         if (previousHp > 0 && attacker.hp == 0) {
-            handleEnemyDeath(attacker, UnitKind::Player);
+            if (attacker.kind == UnitKind::Boss) handleBossDeath(attacker);
+            else handleEnemyDeath(attacker, UnitKind::Player);
         }
         m_skills.retributionReady = false;
         m_skills.retributionCooldownRemainingMs = m_skills.retributionCooldownMs;
@@ -1196,7 +1238,12 @@ void GameWorld::updatePoisons(int deltaMs)
             boss->poisonDamageRemainder = scaled % 1000;
             boss->poisonRemainingMs -= active;
             addScoreForPlayerFactionDamage(Faction::Player, previous - boss->hp);
-            if (boss->hp == 0) { boss = m_bosses.erase(boss); continue; }
+            if (boss->hp == 0) {
+                handleBossDeath(*boss);
+                boss = m_bosses.erase(boss);
+                if (m_victory) break;
+                continue;
+            }
         }
         ++boss;
     }
@@ -1327,7 +1374,12 @@ void GameWorld::awardExperience(int amount)
         return;
     }
 
-    m_playerExperience += amount;
+    const double scaledExperience = amount * m_experienceMultiplier + m_experienceRemainder;
+    const int awardedExperience = static_cast<int>(std::floor(scaledExperience + 1e-9));
+    m_experienceRemainder = scaledExperience - awardedExperience;
+    if (awardedExperience <= 0) return;
+
+    m_playerExperience += awardedExperience;
     while (m_playerExperience >= m_playerExperienceToNextLevel) {
         m_playerExperience -= m_playerExperienceToNextLevel;
         applyLevelUp();

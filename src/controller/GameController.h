@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QString>
 #include <QVariantList>
 
 #include "model/core/Direction.h"
@@ -19,6 +20,10 @@ class GameController : public QObject
     Q_PROPERTY(int playerDeathCount READ playerDeathCount NOTIFY stateChanged)
     Q_PROPERTY(bool playerDead READ playerDead NOTIFY stateChanged)
     Q_PROPERTY(bool upgradeChoicePending READ upgradeChoicePending NOTIFY stateChanged)
+    Q_PROPERTY(bool victory READ victory NOTIFY stateChanged)
+    Q_PROPERTY(double experienceMultiplier READ experienceMultiplier NOTIFY stateChanged)
+    Q_PROPERTY(int elapsedMs READ elapsedMs NOTIFY stateChanged)
+    Q_PROPERTY(QString victoryCompletedAt READ victoryCompletedAt NOTIFY stateChanged)
     Q_PROPERTY(int cameraX READ cameraX NOTIFY stateChanged)
     Q_PROPERTY(int cameraY READ cameraY NOTIFY stateChanged)
 
@@ -36,6 +41,10 @@ public:
     int playerDeathCount() const;
     bool playerDead() const;
     bool upgradeChoicePending() const;
+    bool victory() const;
+    double experienceMultiplier() const;
+    int elapsedMs() const;
+    QString victoryCompletedAt() const;
     int cameraX() const;
     int cameraY() const;
 
@@ -66,6 +75,8 @@ public:
     Q_INVOKABLE bool dashDown();
     Q_INVOKABLE bool dashLeft();
     Q_INVOKABLE bool dashRight();
+    Q_INVOKABLE void startNewGame(double experienceMultiplier);
+    Q_INVOKABLE QVariantList topScores() const;
 
 signals:
     void stateChanged();
@@ -74,8 +85,12 @@ private:
     void act(Direction direction);
     bool dash(Direction direction);
     void seedPrototypeWorld();
+    void recordVictoryIfNeeded();
+    void saveTopScores(const QVariantList &scores) const;
     static UpgradeType upgradeTypeFromString(const QString &type);
 
     GameWorld m_world;
     quint32 m_mapSeed = 0;
+    bool m_victoryRecorded = false;
+    QString m_victoryCompletedAt;
 };

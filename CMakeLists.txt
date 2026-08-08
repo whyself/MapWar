@@ -51,6 +51,12 @@ set_source_files_properties(src/view/components/PauseOverlay.qml PROPERTIES
 set_source_files_properties(src/view/components/GameOverOverlay.qml PROPERTIES
     QT_RESOURCE_ALIAS components/GameOverOverlay.qml
 )
+set_source_files_properties(src/view/components/StartMenu.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/StartMenu.qml
+)
+set_source_files_properties(src/view/components/VictoryOverlay.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/VictoryOverlay.qml
+)
 
 qt_add_qml_module(MapWar
     URI MapWar
@@ -63,6 +69,8 @@ qt_add_qml_module(MapWar
         src/view/components/BossHealthBar.qml
         src/view/components/PauseOverlay.qml
         src/view/components/GameOverOverlay.qml
+        src/view/components/StartMenu.qml
+        src/view/components/VictoryOverlay.qml
 )
 
 target_link_libraries(MapWar

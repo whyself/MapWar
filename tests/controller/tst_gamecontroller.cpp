@@ -23,6 +23,11 @@ private slots:
         QVERIFY(meta->indexOfMethod("respawn()") >= 0);
         QVERIFY(meta->indexOfMethod("skillStatus()") >= 0);
         QVERIFY(meta->indexOfMethod("lastRetributionEvent()") >= 0);
+        QVERIFY(meta->indexOfProperty("victory") >= 0);
+        QVERIFY(meta->indexOfProperty("experienceMultiplier") >= 0);
+        QVERIFY(meta->indexOfProperty("elapsedMs") >= 0);
+        QVERIFY(meta->indexOfMethod("startNewGame(double)") >= 0);
+        QVERIFY(meta->indexOfMethod("topScores()") >= 0);
     }
 
     void controllerExposesPlayerHudValues()
@@ -32,6 +37,26 @@ private slots:
         QCOMPARE(controller.playerMaxHp(), 300);
         QCOMPARE(controller.playerTokens(), 0);
         QCOMPARE(controller.playerDeathCount(), 0);
+        QVERIFY(!controller.victory());
+        QCOMPARE(controller.experienceMultiplier(), 1.0);
+    }
+
+    void startingNewGameResetsRunAndAppliesExperienceMultiplier()
+    {
+        GameController controller(0xC0FFEEu);
+        const int openingCardId = controller.skillUpgradeOptions().front().toMap().value("id").toInt();
+        controller.chooseSkillUpgrade(openingCardId);
+        controller.update(500);
+        controller.startNewGame(2.5);
+
+        QCOMPARE(controller.playerLevel(), 1);
+        QCOMPARE(controller.score(), qint64(0));
+        QCOMPARE(controller.playerDeathCount(), 0);
+        QCOMPARE(controller.elapsedMs(), 0);
+        QCOMPARE(controller.experienceMultiplier(), 2.5);
+        QVERIFY(!controller.victory());
+        QVERIFY(controller.upgradeChoicePending());
+        QVERIFY(controller.topScores().size() <= 3);
     }
 
     void controllerMovesPlayerAndUpdatesCamera()

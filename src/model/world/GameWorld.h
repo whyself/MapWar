@@ -87,6 +87,10 @@ public:
     std::int64_t score() const;
     int playerDeathCount() const;
     bool isPlayerDead() const;
+    bool isVictory() const;
+    int elapsedMs() const;
+    double experienceMultiplier() const;
+    void setExperienceMultiplier(double multiplier);
     bool isUpgradeChoicePending() const;
     int dashCooldownMs() const;
     int dashCooldownRemainingMs() const;
@@ -165,6 +169,7 @@ private:
     void addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage);
     void reanimateEnemy(const Unit &enemy);
     void handleEnemyDeath(const Unit &enemy, UnitKind killerKind);
+    void handleBossDeath(const Unit &boss);
     bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
     bool damageBoss(Unit &attacker, Unit &boss, Direction direction);
     int damagePlayer(Unit &attacker, int attemptedDamage);
@@ -220,6 +225,9 @@ private:
     bool m_upgradeChoicePending = false;
     int m_nextSkillOptionId = 1;
     int m_elapsedMs = 0;
+    double m_experienceMultiplier = 1.0;
+    double m_experienceRemainder = 0.0;
+    bool m_victory = false;
     int m_spawnCooldownRemainingMs = 0;
     int m_spawnCursor = 0;
     bool m_openingDrawCreated = false;

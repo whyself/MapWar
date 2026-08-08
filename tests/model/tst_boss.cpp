@@ -30,6 +30,7 @@ private slots:
         advanceTo(world, 50);
         QCOMPARE(world.bosses().size(), std::size_t(1));
         QCOMPARE(world.bosses().front().maxHp, 10000);
+        QCOMPARE(world.bosses().front().level, 50);
         const auto firstElite = std::find_if(world.enemies().begin(), world.enemies().end(), [](const Unit &unit) {
             return unit.kind == UnitKind::EliteEnemy;
         });
@@ -49,6 +50,46 @@ private slots:
         advanceTo(world, 100);
         QCOMPARE(world.bosses().size(), std::size_t(2));
         QCOMPARE(world.bosses().back().maxHp, 50000);
+        QCOMPARE(world.bosses().back().level, 100);
+    }
+
+    void finalBossSpawnRetriesAfterBlockedMilestoneAttempt()
+    {
+        GameWorld world(80, 80, 42u);
+        world.setPlayerPosition({40, 40});
+        std::vector<int> eastBlockers;
+        std::vector<int> westBlockers;
+        for (int radius = BalanceConfig::spawnMinDistance;
+             radius <= BalanceConfig::spawnMaxDistance; ++radius) {
+            eastBlockers.push_back(world.addEnemy({40 + radius, 40}));
+            westBlockers.push_back(world.addEnemy({40 - radius, 40}));
+            world.addEnemy({40, 40 + radius});
+            world.addEnemy({40, 40 - radius});
+        }
+
+        advanceTo(world, 100);
+        QVERIFY(world.bosses().empty());
+        if (world.isUpgradeChoicePending()) {
+            const auto selectable = std::find_if(world.pendingSkillOptions().begin(),
+                                                  world.pendingSkillOptions().end(),
+                                                  [](const SkillCard &card) { return card.selectable; });
+            if (selectable != world.pendingSkillOptions().end())
+                QVERIFY(world.chooseSkillUpgrade(selectable->id));
+            else
+                QVERIFY(world.skipSkillUpgrade());
+        }
+
+        for (int i = 0; i < 3; ++i) {
+            world.enemyByIdForTesting(eastBlockers.at(i)).position = {5 + i, 5};
+            world.enemyByIdForTesting(westBlockers.at(i)).position = {5 + i, 7};
+        }
+        world.setPlayerPosition(world.player().position);
+
+        world.tick(1);
+
+        QVERIFY(std::any_of(world.bosses().begin(), world.bosses().end(), [](const Unit &boss) {
+            return boss.level == 100 && boss.maxHp == BalanceConfig::level100BossHp;
+        }));
     }
 
     void killThatReachesBossLevelSafelyFlushesTenElites()
@@ -210,6 +251,62 @@ private slots:
         QCOMPARE(allyWorld.allyByIdForTesting(allyId).poisonDps, 0);
         allyWorld.tick(1000);
         QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 950);
+    }
+
+    void onlyFinalBossDeathWinsAndFreezesElapsedTime()
+    {
+        GameWorld midBossWorld(30, 30);
+        const int midBoss = midBossWorld.addBossForTesting(
+            {10, 10}, BalanceConfig::level50BossHp);
+        midBossWorld.damageBossForTesting(
+            midBoss, midBossWorld.player().id, BalanceConfig::level50BossHp);
+        QVERIFY(!midBossWorld.isVictory());
+
+        GameWorld finalBossWorld(30, 30);
+        finalBossWorld.tick(1234);
+        const int finalBoss = finalBossWorld.addBossForTesting(
+            {10, 10}, BalanceConfig::level100BossHp);
+        finalBossWorld.damageBossForTesting(
+            finalBoss, finalBossWorld.player().id, BalanceConfig::level100BossHp);
+        QVERIFY(finalBossWorld.isVictory());
+        QCOMPARE(finalBossWorld.elapsedMs(), 1234);
+        finalBossWorld.tick(1000);
+        QCOMPARE(finalBossWorld.elapsedMs(), 1234);
+    }
+
+    void poisonCanDefeatFinalBossAndTriggerVictory()
+    {
+        GameWorld world(30, 30);
+        const int finalBoss = world.addBossForTesting(
+            {10, 10}, BalanceConfig::level100BossHp);
+        Unit &boss = world.bossByIdForTesting(finalBoss);
+        boss.hp = 1;
+        boss.poisonDps = 25;
+        boss.poisonRemainingMs = 5000;
+        boss.poisonOwnerId = world.player().id;
+        world.tick(1000);
+        QVERIFY(world.isVictory());
+        QVERIFY(world.bosses().empty());
+    }
+
+    void victoryStopsPiercingDashBeforePostVictoryTargets()
+    {
+        GameWorld world(30, 5);
+        world.setPlayerPosition({2, 2});
+        world.player().attackPower = 10;
+        world.unlockSkillForTesting(CardEffect::UnlockDash);
+        world.evolveForTesting(EvolutionId::PiercingLance);
+        const int finalBoss = world.addBossForTesting(
+            {8, 2}, BalanceConfig::level100BossHp);
+        world.bossByIdForTesting(finalBoss).hp = 1;
+        const int enemy = world.addEnemy({12, 2});
+        const int enemyHp = world.enemyByIdForTesting(enemy).hp;
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+
+        QVERIFY(world.isVictory());
+        QCOMPARE(world.enemyByIdForTesting(enemy).hp, enemyHp);
+        QCOMPARE(world.score(), std::int64_t(1));
     }
 };
 
