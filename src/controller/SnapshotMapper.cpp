@@ -171,7 +171,7 @@ QVariantList SnapshotMapper::skillCards(const GameWorld &world)
         case CardEffect::ReduceDashCooldown: item["title"] = "冲刺充能"; item["description"] = "冷却 -0.5秒"; break;
         case CardEffect::EvolvePiercingLance: item["title"] = "贯穿之枪"; item["description"] = "距离10格，5倍攻击力并贯穿"; break;
         case CardEffect::EvolveArtIsExplosion: item["title"] = "爆炸就是艺术"; item["description"] = "五个爆点，5倍攻击力"; break;
-        case CardEffect::EvolveReanimation: item["title"] = "秽土转生"; item["description"] = "毒杀普通敌人后转生为友军"; break;
+        case CardEffect::EvolveReanimation: item["title"] = "秽土转生"; item["description"] = "玩家击杀普通或精英敌人后转生为友军"; break;
         }
         options.append(item);
     }
