@@ -30,6 +30,7 @@ GameWorld::GameWorld(int width, int height, std::uint32_t randomSeed)
     , m_player(Unit::createPlayer(1, {width / 2, height / 2}))
     , m_rng(randomSeed)
 {
+    m_spawnCooldownRemainingMs = BalanceConfig::spawnIntervalMs;
     rebuildOccupancy();
 }
 
@@ -717,15 +718,21 @@ void GameWorld::initializeEncounter()
         Point{2, 1}, Point{-2, 1}, Point{-2, -1}, Point{2, -1}
     };
     for (int i = 0; i < BalanceConfig::initialEnemyCount; ++i) {
+        const int cycle = i / static_cast<int>(directions.size());
         const int radius = BalanceConfig::spawnMinDistance
-            + i % (BalanceConfig::spawnMaxDistance - BalanceConfig::spawnMinDistance + 1);
+            + (i + cycle) % (BalanceConfig::spawnMaxDistance - BalanceConfig::spawnMinDistance + 1);
         const Point direction = directions[static_cast<std::size_t>(i) % directions.size()];
-        Point candidate{m_player.position.x + direction.x * radius,
-                        m_player.position.y + direction.y * radius};
+        const int directionScale = std::max(std::abs(direction.x), std::abs(direction.y));
+        Point candidate{m_player.position.x + direction.x * radius / directionScale,
+                        m_player.position.y + direction.y * radius / directionScale};
         candidate.x = std::clamp(candidate.x, 0, m_map.width() - 1);
         candidate.y = std::clamp(candidate.y, 0, m_map.height() - 1);
         m_map.setTile(candidate, TileType::Floor);
         if (!isOccupied(candidate)) addEnemy(candidate);
+    }
+    if (!m_openingDrawCreated) {
+        createSkillUpgradeChoices();
+        m_openingDrawCreated = true;
     }
 }
 

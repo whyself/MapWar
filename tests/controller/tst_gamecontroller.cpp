@@ -32,6 +32,8 @@ private slots:
     void controllerMovesPlayerAndUpdatesCamera()
     {
         GameController controller;
+        const int openingCardId = controller.skillUpgradeOptions().front().toMap().value("id").toInt();
+        controller.chooseSkillUpgrade(openingCardId);
         const int beforeX = controller.cameraX();
         controller.moveRight();
         controller.update(400);
@@ -107,7 +109,8 @@ private slots:
         QCOMPARE(controller.playerExperience(), 0);
         QVERIFY(controller.playerExperienceToNextLevel() > 0);
         QVERIFY(!controller.playerDead());
-        QVERIFY(!controller.upgradeChoicePending());
+        QVERIFY(controller.upgradeChoicePending());
+        QCOMPARE(controller.skillUpgradeOptions().size(), 3);
         const QVariantMap status = controller.skillStatus();
         QVERIFY(status.value("dashCooldownMs").toInt() > 0);
         QVERIFY(status.value("explosionCooldownMs").toInt() > 0);

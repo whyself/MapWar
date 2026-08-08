@@ -46,6 +46,15 @@ private slots:
         GameWorld world(80, 80);
         world.initializeEncounter();
         QCOMPARE(world.enemies().size(), std::size_t(20));
+        for (const Unit &enemy : world.enemies()) {
+            const int distance = std::max(std::abs(enemy.position.x - world.player().position.x),
+                                          std::abs(enemy.position.y - world.player().position.y));
+            QVERIFY(distance >= BalanceConfig::spawnMinDistance);
+            QVERIFY(distance <= BalanceConfig::spawnMaxDistance);
+        }
+        QVERIFY(world.isUpgradeChoicePending());
+        QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
+        for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(!card.isEvolution);
     }
 };
 

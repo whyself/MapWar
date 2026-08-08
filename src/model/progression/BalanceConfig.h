@@ -26,8 +26,8 @@ constexpr int enemyExperiencePerDifficulty = 3;
 constexpr int initialEnemyCount = 20;
 constexpr int spawnIntervalMs = 4000;
 constexpr int maximumEnemyCount = 160;
-constexpr int spawnMinDistance = 16;
-constexpr int spawnMaxDistance = 22;
+constexpr int spawnMinDistance = 7;
+constexpr int spawnMaxDistance = 10;
 
 constexpr int lifestealStepPercent = 5;
 constexpr int retributionInitialCooldownMs = 5000;

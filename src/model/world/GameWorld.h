@@ -196,8 +196,9 @@ private:
     bool m_upgradeChoicePending = false;
     int m_nextSkillOptionId = 1;
     int m_elapsedMs = 0;
-    int m_spawnCooldownRemainingMs = 5000;
+    int m_spawnCooldownRemainingMs = 0;
     int m_spawnCursor = 0;
+    bool m_openingDrawCreated = false;
     PlayerSkillState m_skills;
     std::vector<SkillCard> m_pendingSkillOptions;
     std::optional<CombatEvent> m_lastCombatEvent;
