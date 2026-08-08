@@ -32,7 +32,6 @@ struct Unit
     int attackCooldownRemainingMs = 0;
     int moveCooldownRemainingMs = 0;
     int attackWindupRemainingMs = 0;
-    double lifeStealPercent = 0.0;
     int poisonDps = 0;
     int poisonRemainingMs = 0;
     int poisonDamageRemainder = 0;

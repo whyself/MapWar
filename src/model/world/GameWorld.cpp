@@ -216,7 +216,6 @@ void GameWorld::addPoisonDamageForTesting(int damagePerSecond)
 void GameWorld::unlockSkillForTesting(CardEffect effect)
 {
     SkillSystem::apply(m_skills, effect);
-    m_player.lifeStealPercent = m_skills.lifestealPercent / 100.0;
 }
 
 void GameWorld::evolveForTesting(EvolutionId evolution)
@@ -1192,6 +1191,14 @@ void GameWorld::addScoreForPlayerFactionDamage(Faction sourceFaction, int actual
 {
     if (sourceFaction == Faction::Player && actualDamage > 0) {
         m_score += actualDamage;
+        if (m_skills.lifestealUnlocked && m_skills.lifestealPercent > 0
+                && m_player.hp < m_player.maxHp) {
+            const int scaledHealing = actualDamage * m_skills.lifestealPercent
+                + m_lifestealHealingRemainder;
+            m_player.hp = std::min(m_player.maxHp, m_player.hp + scaledHealing / 100);
+            m_lifestealHealingRemainder = m_player.hp == m_player.maxHp
+                ? 0 : scaledHealing % 100;
+        }
     }
 }
 
@@ -1230,7 +1237,6 @@ bool GameWorld::chooseSkillUpgrade(int optionId)
 void GameWorld::applySkillUpgrade(const SkillCard &option)
 {
     SkillSystem::apply(m_skills, option.effect);
-    m_player.lifeStealPercent = m_skills.lifestealPercent / 100.0;
 }
 
 void GameWorld::reduceCooldowns(Unit &unit, int deltaMs)

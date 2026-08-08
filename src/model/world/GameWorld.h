@@ -192,6 +192,7 @@ private:
     int m_playerExperience = 0;
     int m_playerExperienceToNextLevel = 20;
     std::int64_t m_score = 0;
+    int m_lifestealHealingRemainder = 0;
     bool m_playerDead = false;
     bool m_upgradeChoicePending = false;
     int m_nextSkillOptionId = 1;

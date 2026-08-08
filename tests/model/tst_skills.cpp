@@ -106,6 +106,45 @@ private slots:
         QCOMPARE(world.score(), std::int64_t(150));
     }
 
+    void poisonDamageAlsoLifestealsWithFrameIndependentRemainder()
+    {
+        GameWorld world(10, 10);
+        world.unlockSkillForTesting(CardEffect::UnlockLifesteal);
+        world.player().hp = 50;
+        const int id = world.addEnemy({1, 1});
+        Unit &enemy = world.enemyByIdForTesting(id);
+        enemy.maxHp = enemy.hp = 500;
+        world.applyPoisonForTesting(id, world.player().id, 50, 3000);
+        world.tick(333); world.tick(667); world.tick(1500); world.tick(500);
+        QCOMPARE(world.score(), std::int64_t(150));
+        QCOMPARE(world.player().hp, 57);
+    }
+
+    void reflectedAndAllyDamageAlsoLifesteal()
+    {
+        GameWorld reflected(10, 10);
+        reflected.unlockSkillForTesting(CardEffect::UnlockLifesteal);
+        reflected.unlockSkillForTesting(CardEffect::UnlockRetribution);
+        reflected.player().hp = 50;
+        const int attackerId = reflected.addEnemy({3, 2});
+        Unit &attacker = reflected.enemyByIdForTesting(attackerId);
+        attacker.maxHp = attacker.hp = 100;
+        reflected.damagePlayerForTesting(attackerId, 20);
+        QCOMPARE(reflected.player().hp, 51);
+        QCOMPARE(reflected.score(), std::int64_t(20));
+
+        GameWorld allied(10, 10);
+        allied.unlockSkillForTesting(CardEffect::UnlockLifesteal);
+        allied.player().hp = 50;
+        const int allyId = allied.addAllyForTesting({2, 2});
+        const int enemyId = allied.addEnemy({3, 2});
+        Unit &enemy = allied.enemyByIdForTesting(enemyId);
+        enemy.maxHp = enemy.hp = 100;
+        for (int i = 0; i < 4; ++i) allied.stepAllyAiForTesting(allyId);
+        QCOMPARE(allied.score(), std::int64_t(24));
+        QCOMPARE(allied.player().hp, 51);
+    }
+
     void poisonDamageCanFinishPlayer()
     {
         GameWorld world(10, 10);
