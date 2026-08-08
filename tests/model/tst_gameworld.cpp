@@ -16,7 +16,7 @@ private slots:
         world.tick(400);
         const int id = world.addEnemy({4, 2});
         QVERIFY(world.tryPlayerAction(Direction::Right));
-        QCOMPARE(world.enemyByIdForTesting(id).hp, 15);
+        QCOMPARE(world.enemyByIdForTesting(id).hp, 10);
         QCOMPARE(world.score(), std::int64_t(20));
     }
 
@@ -29,15 +29,22 @@ private slots:
         QCOMPARE(BalanceConfig::spawnWaveSize(600000), 10);
     }
 
-    void normalEnemyGrowthIsFasterWithoutSpeedGrowth()
+    void normalEnemyGrowthIsNonlinearWithoutSpeedGrowth()
     {
+        QCOMPARE(BalanceConfig::enemyHpAtDifficulty(0), 30);
+        QCOMPARE(BalanceConfig::enemyHpAtDifficulty(5), 70);
+        QCOMPARE(BalanceConfig::enemyHpAtDifficulty(20), 490);
+        QVERIFY(BalanceConfig::enemyHpAtDifficulty(20) - BalanceConfig::enemyHpAtDifficulty(15)
+                > BalanceConfig::enemyHpAtDifficulty(5) - BalanceConfig::enemyHpAtDifficulty(0));
+
         GameWorld world(60, 60);
         world.tick(200000);
         const int id = world.addEnemy({5, 5});
         const Unit &enemy = world.enemyByIdForTesting(id);
         QCOMPARE(enemy.level, 11);
-        QCOMPARE(enemy.maxHp, 135);
-        QCOMPARE(enemy.attackPower, 26);
+        QCOMPARE(enemy.maxHp, 160);
+        QCOMPARE(enemy.attackPower, 35);
+        QCOMPARE(enemy.experienceReward, 50);
         QCOMPARE(enemy.moveCooldownMs, 750);
         QCOMPARE(enemy.attackCooldownMs, 900);
     }

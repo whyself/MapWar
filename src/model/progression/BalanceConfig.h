@@ -14,15 +14,12 @@ constexpr int playerMinimumAttackCooldownMs = 120;
 constexpr int playerInitialMoveCooldownMs = 220;
 constexpr int playerMinimumMoveCooldownMs = 120;
 
-constexpr int enemyInitialHp = 35;
-constexpr int enemyInitialAttack = 6;
+constexpr int enemyInitialHp = 30;
+constexpr int enemyInitialAttack = 5;
 constexpr int enemyMoveCooldownMs = 750;
 constexpr int enemyAttackCooldownMs = 900;
-constexpr int enemyInitialExperience = 8;
+constexpr int enemyInitialExperience = 7;
 constexpr int enemyDifficultyStepMs = 20000;
-constexpr int enemyHpPerDifficulty = 10;
-constexpr int enemyAttackPerDifficulty = 2;
-constexpr int enemyExperiencePerDifficulty = 3;
 constexpr int initialEnemyCount = 20;
 constexpr int spawnIntervalMs = 4000;
 constexpr int maximumEnemyCount = 160;
@@ -74,6 +71,9 @@ inline int interpolateCooldown(int level, int initialValue, int minimumValue)
 }
 inline int playerAttackCooldownMs(int level) { return interpolateCooldown(level, playerInitialAttackCooldownMs, playerMinimumAttackCooldownMs); }
 inline int playerMoveCooldownMs(int level) { return interpolateCooldown(level, playerInitialMoveCooldownMs, playerMinimumMoveCooldownMs); }
+inline int enemyHpAtDifficulty(int difficulty) { return enemyInitialHp + 3 * difficulty + difficulty * difficulty; }
+inline int enemyAttackAtDifficulty(int difficulty) { return enemyInitialAttack + difficulty + difficulty * difficulty / 5; }
+inline int enemyExperienceAtDifficulty(int difficulty) { return enemyInitialExperience + difficulty + difficulty * difficulty / 3; }
 inline int targetEnemyCount(int elapsedMs) { return std::min(maximumEnemyCount, initialEnemyCount + 3 * (elapsedMs / 15000)); }
 inline int spawnWaveSize(int elapsedMs) { return std::min(10, 5 + elapsedMs / 90000); }
 inline int experienceRequiredForLevel(int level) { return level >= maxPlayerLevel ? 0 : 20 + (level - 1) * 8; }

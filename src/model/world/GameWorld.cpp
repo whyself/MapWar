@@ -1141,10 +1141,10 @@ Unit GameWorld::createScaledEnemy(int id, Point position) const
     Unit enemy = Unit::createEnemy(id, position);
     const int difficultyLevel = m_elapsedMs / BalanceConfig::enemyDifficultyStepMs;
     enemy.level = 1 + difficultyLevel;
-    enemy.maxHp = BalanceConfig::enemyInitialHp + difficultyLevel * BalanceConfig::enemyHpPerDifficulty;
+    enemy.maxHp = BalanceConfig::enemyHpAtDifficulty(difficultyLevel);
     enemy.hp = enemy.maxHp;
-    enemy.attackPower = BalanceConfig::enemyInitialAttack + difficultyLevel * BalanceConfig::enemyAttackPerDifficulty;
-    enemy.experienceReward = BalanceConfig::enemyInitialExperience + difficultyLevel * BalanceConfig::enemyExperiencePerDifficulty;
+    enemy.attackPower = BalanceConfig::enemyAttackAtDifficulty(difficultyLevel);
+    enemy.experienceReward = BalanceConfig::enemyExperienceAtDifficulty(difficultyLevel);
     enemy.moveCooldownMs = BalanceConfig::enemyMoveCooldownMs;
     enemy.attackCooldownMs = BalanceConfig::enemyAttackCooldownMs;
     return enemy;
