@@ -60,14 +60,68 @@ private slots:
         QCOMPARE(world.player().hp, 500);
         world.tick(1);
         QCOMPARE(world.player().hp, 350);
-        QCOMPARE(world.player().poisonDps, 50);
-        world.player().poisonDps = 0;
-        world.player().poisonRemainingMs = 0;
+        QCOMPARE(world.player().poisonDps, 0);
         world.startBossContactForTesting(id, world.player().id);
         world.tick(499);
         QCOMPARE(world.player().hp, 350);
         world.tick(1);
         QCOMPARE(world.player().hp, 250);
+    }
+
+    void playerSkillsDamageBossAndAddScore()
+    {
+        GameWorld normal(30, 30);
+        normal.setPlayerPosition({8, 10});
+        normal.player().attackPower = 10;
+        normal.addBossForTesting({10, 10}, 100);
+        QVERIFY(normal.tryPlayerAction(Direction::Right));
+        QCOMPARE(normal.bosses().front().hp, 90);
+        QCOMPARE(normal.score(), std::int64_t(10));
+
+        GameWorld explosion(30, 30);
+        explosion.setPlayerPosition({10, 10});
+        explosion.player().attackPower = 10;
+        explosion.unlockSkillForTesting(CardEffect::UnlockExplosion);
+        explosion.addBossForTesting({12, 10}, 100);
+        QVERIFY(explosion.tryPlayerExplosion());
+        QCOMPARE(explosion.bosses().front().hp, 80);
+        QCOMPARE(explosion.score(), std::int64_t(20));
+
+        GameWorld dash(30, 10);
+        dash.setPlayerPosition({2, 5});
+        dash.player().attackPower = 10;
+        dash.unlockSkillForTesting(CardEffect::UnlockDash);
+        dash.addBossForTesting({8, 5}, 100);
+        QVERIFY(dash.tryPlayerDash(Direction::Right));
+        QCOMPARE(dash.bosses().front().hp, 80);
+        QCOMPARE(dash.score(), std::int64_t(20));
+    }
+
+    void bossCrossDealsOneTimeDamageWithoutPoison()
+    {
+        GameWorld playerWorld(30, 30);
+        playerWorld.player().maxHp = playerWorld.player().hp = 500;
+        playerWorld.setPlayerPosition({10, 4});
+        const int playerBoss = playerWorld.addBossForTesting({10, 10}, 1000);
+        playerWorld.startBossCrossForTesting(playerBoss);
+        playerWorld.tick(750);
+        QCOMPARE(playerWorld.player().hp, 350);
+        QCOMPARE(playerWorld.player().poisonDps, 0);
+        playerWorld.tick(1000);
+        QCOMPARE(playerWorld.player().hp, 350);
+
+        GameWorld allyWorld(30, 30);
+        allyWorld.setPlayerPosition({2, 2});
+        const int allyId = allyWorld.addAllyForTesting({10, 4});
+        Unit &ally = allyWorld.allyByIdForTesting(allyId);
+        ally.maxHp = ally.hp = 500;
+        const int allyBoss = allyWorld.addBossForTesting({10, 10}, 1000);
+        allyWorld.startBossCrossForTesting(allyBoss);
+        allyWorld.tick(750);
+        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 350);
+        QCOMPARE(allyWorld.allyByIdForTesting(allyId).poisonDps, 0);
+        allyWorld.tick(1000);
+        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 350);
     }
 };
 

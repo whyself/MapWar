@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <random>
 
 #include "model/ai/EnemyAiSystem.h"
@@ -379,6 +380,19 @@ bool GameWorld::tryPlayerAction(Direction direction)
         return true;
     }
 
+    auto bossAtTarget = std::find_if(m_bosses.begin(), m_bosses.end(), [&](const Unit &boss) {
+        const auto cells = occupiedCells(boss);
+        return std::find(cells.begin(), cells.end(), target) != cells.end();
+    });
+    if (bossAtTarget != m_bosses.end()) {
+        if (m_player.attackCooldownRemainingMs > 0) return false;
+        const bool killed = damageBoss(m_player, *bossAtTarget, direction);
+        m_player.attackCooldownRemainingMs = m_player.attackCooldownMs;
+        if (killed) m_bosses.erase(bossAtTarget);
+        rebuildOccupancy();
+        return true;
+    }
+
     if (!m_map.isPassable(target) || isOccupied(target)) {
         return false;
     }
@@ -439,6 +453,18 @@ bool GameWorld::tryPlayerDash(Direction direction)
                 break;
             }
             m_occupancy.erase(keyFor(target));
+        }
+
+        auto bossAtTarget = std::find_if(m_bosses.begin(), m_bosses.end(), [&](const Unit &boss) {
+            const auto cells = occupiedCells(boss);
+            return std::find(cells.begin(), cells.end(), target) != cells.end();
+        });
+        if (bossAtTarget != m_bosses.end()) {
+            hitEnemy = true;
+            m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * dashDamageMultiplier())));
+            const bool killed = damageBoss(m_player, *bossAtTarget, direction);
+            if (killed) m_bosses.erase(bossAtTarget);
+            break;
         }
 
         if (isOccupied(target)) {
@@ -506,6 +532,24 @@ bool GameWorld::tryPlayerExplosion()
         ++enemy;
     }
 
+    for (auto boss = m_bosses.begin(); boss != m_bosses.end();) {
+        bool hit = false;
+        for (Point cell : occupiedCells(*boss)) {
+            for (Point center : centers) {
+                if (std::abs(cell.x - center.x) + std::abs(cell.y - center.y) <= m_skills.explosionRange)
+                    hit = true;
+            }
+        }
+        if (hit) {
+            m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * explosionDamageMultiplier())));
+            if (damageBoss(m_player, *boss, Direction::Right)) {
+                boss = m_bosses.erase(boss);
+                continue;
+            }
+        }
+        ++boss;
+    }
+
     m_player.attackPower = baseAttackPower;
     m_skills.explosionCooldownRemainingMs = m_skills.explosionCooldownMs;
     rebuildOccupancy();
@@ -521,6 +565,10 @@ void GameWorld::tick(int deltaMs)
         m_player.hp = std::max(0, m_player.hp - scaled / 1000);
         m_player.poisonDamageRemainder = scaled % 1000;
         m_player.poisonRemainingMs -= active;
+        if (m_player.hp == 0 && !m_playerDead) {
+            m_playerDead = true;
+            recordDeathEvent(m_player);
+        }
     }
     m_player.invulnerabilityRemainingMs = std::max(0, m_player.invulnerabilityRemainingMs - deltaMs);
     if (m_skills.retributionUnlocked && !m_skills.retributionReady) {
@@ -684,6 +732,13 @@ void GameWorld::initializeEncounter()
 void GameWorld::updateAllies(int deltaMs)
 {
     for (Unit &ally : m_allies) {
+        if (ally.poisonDps > 0 && ally.poisonRemainingMs > 0) {
+            const int active = std::min(deltaMs, ally.poisonRemainingMs);
+            const int scaled = ally.poisonDps * active + ally.poisonDamageRemainder;
+            ally.hp = std::max(0, ally.hp - scaled / 1000);
+            ally.poisonDamageRemainder = scaled % 1000;
+            ally.poisonRemainingMs -= active;
+        }
         reduceCooldowns(ally, deltaMs);
         if (ally.moveCooldownRemainingMs == 0 && ally.attackCooldownRemainingMs == 0) {
             stepAlly(ally);
@@ -697,20 +752,54 @@ void GameWorld::updateAllies(int deltaMs)
 
 void GameWorld::stepAlly(Unit &ally)
 {
-    if (m_enemies.empty()) return;
-    auto target = std::min_element(m_enemies.begin(), m_enemies.end(), [&](const Unit &a, const Unit &b) {
-        const int da = std::abs(a.position.x - ally.position.x) + std::abs(a.position.y - ally.position.y);
-        const int db = std::abs(b.position.x - ally.position.x) + std::abs(b.position.y - ally.position.y);
-        return da < db;
-    });
-    if (EnemyAiSystem::isAdjacent(ally.position, target->position)) {
-        const AttackResult result = CombatSystem::attack(ally, *target);
+    Unit *normalTarget = nullptr;
+    Unit *bossTarget = nullptr;
+    Point targetPoint;
+    int nearestDistance = std::numeric_limits<int>::max();
+
+    for (Unit &enemy : m_enemies) {
+        const int distance = std::abs(enemy.position.x - ally.position.x)
+            + std::abs(enemy.position.y - ally.position.y);
+        if (enemy.hp > 0 && distance < nearestDistance) {
+            nearestDistance = distance;
+            normalTarget = &enemy;
+            bossTarget = nullptr;
+            targetPoint = enemy.position;
+        }
+    }
+    for (Unit &boss : m_bosses) {
+        for (Point cell : occupiedCells(boss)) {
+            const int distance = std::abs(cell.x - ally.position.x) + std::abs(cell.y - ally.position.y);
+            if (boss.hp > 0 && distance < nearestDistance) {
+                nearestDistance = distance;
+                normalTarget = nullptr;
+                bossTarget = &boss;
+                targetPoint = cell;
+            }
+        }
+    }
+
+    if (normalTarget == nullptr && bossTarget == nullptr) return;
+    if (EnemyAiSystem::isAdjacent(ally.position, targetPoint)) {
+        Unit &target = normalTarget != nullptr ? *normalTarget : *bossTarget;
+        const AttackResult result = CombatSystem::attack(ally, target);
         addScoreForPlayerFactionDamage(ally.faction, result.damageDealt);
         ally.attackCooldownRemainingMs = ally.attackCooldownMs;
+        if (bossTarget != nullptr && result.targetKilled) {
+            recordDeathEvent(*bossTarget);
+            const int id = bossTarget->id;
+            m_bosses.erase(std::remove_if(m_bosses.begin(), m_bosses.end(), [id](const Unit &boss) {
+                return boss.id == id;
+            }), m_bosses.end());
+            rebuildOccupancy();
+        }
         return;
     }
+
+    Unit movementTarget = normalTarget != nullptr ? *normalTarget : *bossTarget;
+    movementTarget.position = targetPoint;
     m_occupancy.erase(keyFor(ally.position));
-    const Point next = AllyAiSystem::chooseStep(ally, *target, m_map, [&](Point point) {
+    const Point next = AllyAiSystem::chooseStep(ally, movementTarget, m_map, [&](Point point) {
         return isOccupied(point);
     });
     ally.position = next;
@@ -750,17 +839,11 @@ void GameWorld::applyBossCross(Unit &boss)
     const auto cells = BossSystem::crossCells(boss.position);
     const auto contains = [&](Point point) { return std::find(cells.begin(), cells.end(), point) != cells.end(); };
     if (contains(m_player.position)) {
-        Unit attacker = boss;
-        damagePlayer(attacker, BalanceConfig::bossCrossDamage);
-        m_player.poisonDps = BalanceConfig::bossPoisonDps;
-        m_player.poisonRemainingMs = BalanceConfig::bossPoisonDurationMs;
-        m_player.poisonDamageRemainder = 0;
+        damagePlayer(boss, BalanceConfig::bossCrossDamage);
     }
     for (Unit &ally : m_allies) {
         if (!contains(ally.position)) continue;
         ally.hp = std::max(0, ally.hp - BalanceConfig::bossCrossDamage);
-        ally.poisonDps = BalanceConfig::bossPoisonDps;
-        ally.poisonRemainingMs = BalanceConfig::bossPoisonDurationMs;
     }
     m_crossTelegraphs.erase(std::remove_if(m_crossTelegraphs.begin(), m_crossTelegraphs.end(),
         [&](const CrossTelegraph &t) { return t.bossId == boss.id; }), m_crossTelegraphs.end());
@@ -783,19 +866,36 @@ void GameWorld::updateBosses(int deltaMs)
             if (boss.bossCrossCooldownRemainingMs <= 0) startBossCross(boss);
         }
 
+        if (boss.hp <= 0) continue;
+
         if (boss.bossContactWindupRemainingMs > 0) {
             boss.bossContactWindupRemainingMs = std::max(0, boss.bossContactWindupRemainingMs - deltaMs);
-            if (boss.bossContactWindupRemainingMs == 0 && boss.bossContactTargetId == m_player.id) {
-                damagePlayer(boss, BalanceConfig::bossAttackPower);
+            if (boss.bossContactWindupRemainingMs == 0) {
+                if (boss.bossContactTargetId == m_player.id) {
+                    damagePlayer(boss, BalanceConfig::bossAttackPower);
+                } else {
+                    auto ally = std::find_if(m_allies.begin(), m_allies.end(), [&](const Unit &u) {
+                        return u.id == boss.bossContactTargetId;
+                    });
+                    if (ally != m_allies.end()) CombatSystem::attack(boss, *ally);
+                }
                 boss.bossContactCooldownRemainingMs = BalanceConfig::bossContactCooldownMs;
             }
         } else boss.bossContactCooldownRemainingMs = std::max(0, boss.bossContactCooldownRemainingMs - deltaMs);
 
         if (boss.bossContactCooldownRemainingMs == 0 && boss.bossContactWindupRemainingMs == 0) {
-            const int dx = std::abs(m_player.position.x - boss.position.x);
-            const int dy = std::abs(m_player.position.y - boss.position.y);
+            Unit *contactTarget = &m_player;
+            for (Unit &ally : m_allies) {
+                const int allyDistance = std::max(std::abs(ally.position.x - boss.position.x),
+                                                  std::abs(ally.position.y - boss.position.y));
+                const int targetDistance = std::max(std::abs(contactTarget->position.x - boss.position.x),
+                                                    std::abs(contactTarget->position.y - boss.position.y));
+                if (allyDistance < targetDistance) contactTarget = &ally;
+            }
+            const int dx = std::abs(contactTarget->position.x - boss.position.x);
+            const int dy = std::abs(contactTarget->position.y - boss.position.y);
             if (std::max(dx, dy) <= 2) {
-                boss.bossContactTargetId = m_player.id;
+                boss.bossContactTargetId = contactTarget->id;
                 boss.bossContactWindupRemainingMs = BalanceConfig::bossContactWindupMs;
             }
         }
@@ -805,6 +905,13 @@ void GameWorld::updateBosses(int deltaMs)
                 && boss.bossContactWindupRemainingMs == 0) {
             stepBossAiForTesting(boss.id);
         }
+    }
+    const auto deadBosses = std::remove_if(m_bosses.begin(), m_bosses.end(), [](const Unit &boss) {
+        return boss.hp <= 0;
+    });
+    if (deadBosses != m_bosses.end()) {
+        m_bosses.erase(deadBosses, m_bosses.end());
+        rebuildOccupancy();
     }
 }
 
@@ -884,6 +991,20 @@ bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, D
     return result.targetKilled;
 }
 
+bool GameWorld::damageBoss(Unit &attacker, Unit &boss, Direction direction)
+{
+    const AttackResult result = CombatSystem::attack(attacker, boss);
+    addScoreForPlayerFactionDamage(attacker.faction, result.damageDealt);
+    recordCombatEvent(attacker, boss, direction);
+    if (m_skills.poisonUnlocked && result.damageDealt > 0) {
+        boss.poisonDps = m_skills.poisonDps;
+        boss.poisonRemainingMs = BalanceConfig::poisonDurationMs;
+        boss.poisonOwnerId = m_player.id;
+    }
+    if (result.targetKilled) recordDeathEvent(boss);
+    return result.targetKilled;
+}
+
 int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
 {
     if (m_player.invulnerabilityRemainingMs > 0) {
@@ -939,6 +1060,19 @@ void GameWorld::updatePoisons(int deltaMs)
             }
         }
         ++enemy;
+    }
+    for (auto boss = m_bosses.begin(); boss != m_bosses.end();) {
+        if (boss->poisonDps > 0 && boss->poisonRemainingMs > 0) {
+            const int active = std::min(deltaMs, boss->poisonRemainingMs);
+            const int scaled = boss->poisonDps * active + boss->poisonDamageRemainder;
+            const int previous = boss->hp;
+            boss->hp = std::max(0, boss->hp - scaled / 1000);
+            boss->poisonDamageRemainder = scaled % 1000;
+            boss->poisonRemainingMs -= active;
+            addScoreForPlayerFactionDamage(Faction::Player, previous - boss->hp);
+            if (boss->hp == 0) { boss = m_bosses.erase(boss); continue; }
+        }
+        ++boss;
     }
     rebuildOccupancy();
 }

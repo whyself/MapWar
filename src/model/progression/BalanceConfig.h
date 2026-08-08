@@ -64,8 +64,6 @@ constexpr int bossCrossWindupMs = 750;
 constexpr int bossCrossArmLength = 6;
 constexpr int bossCrossThickness = 3;
 constexpr int bossCrossDamage = 150;
-constexpr int bossPoisonDps = 50;
-constexpr int bossPoisonDurationMs = 3000;
 
 inline int interpolateCooldown(int level, int initialValue, int minimumValue)
 {

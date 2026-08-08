@@ -5,6 +5,16 @@
 class SkillTest : public QObject
 {
     Q_OBJECT
+private:
+    static void advanceTo(GameWorld &world, int level)
+    {
+        while (world.playerLevel() < level) {
+            if (world.isUpgradeChoicePending())
+                QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
+            world.addExperienceForTesting(world.playerExperienceToNextLevel() - world.playerExperience());
+        }
+    }
+
 private slots:
     void playerStartsWithEverySkillLocked()
     {
@@ -36,6 +46,22 @@ private slots:
         QCOMPARE(world.playerLevel(), 10);
         QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
         for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(card.isEvolution);
+    }
+
+    void evolutionChoicesShrinkFromThreeToTwoToOne()
+    {
+        GameWorld world(80, 80, 13u);
+        advanceTo(world, 10);
+        QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
+        QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
+
+        advanceTo(world, 30);
+        QCOMPARE(world.pendingSkillOptions().size(), std::size_t(2));
+        QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
+
+        advanceTo(world, 60);
+        QCOMPARE(world.pendingSkillOptions().size(), std::size_t(1));
+        QVERIFY(world.pendingSkillOptions().front().isEvolution);
     }
 
     void lifestealUnlockHealsFivePercent()
@@ -78,6 +104,17 @@ private slots:
         world.tick(333); world.tick(667); world.tick(1500); world.tick(500);
         QCOMPARE(world.enemyByIdForTesting(id).hp, 350);
         QCOMPARE(world.score(), std::int64_t(150));
+    }
+
+    void poisonDamageCanFinishPlayer()
+    {
+        GameWorld world(10, 10);
+        world.player().hp = 50;
+        world.player().poisonDps = 50;
+        world.player().poisonRemainingMs = 1000;
+        world.tick(1000);
+        QCOMPARE(world.player().hp, 0);
+        QVERIFY(world.isPlayerDead());
     }
 
     void explosionAndDashUseTwoTimesAttack()
@@ -137,6 +174,16 @@ private slots:
         world.stepAllyAiForTesting(allyId);
         world.stepAllyAiForTesting(allyId);
         QCOMPARE(world.enemyByIdForTesting(enemyId).hp, 29);
+        QCOMPARE(world.score(), std::int64_t(6));
+    }
+
+    void allyCanTargetBossAndAddScore()
+    {
+        GameWorld world(20, 20);
+        const int allyId = world.addAllyForTesting({5, 10});
+        world.addBossForTesting({7, 10}, 100);
+        world.stepAllyAiForTesting(allyId);
+        QCOMPARE(world.bosses().front().hp, 94);
         QCOMPARE(world.score(), std::int64_t(6));
     }
 };

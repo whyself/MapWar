@@ -146,6 +146,7 @@ private:
     void applySkillUpgrade(const SkillCard &option);
     void addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage);
     bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
+    bool damageBoss(Unit &attacker, Unit &boss, Direction direction);
     int damagePlayer(Unit &attacker, int attemptedDamage);
     void updatePoisons(int deltaMs);
     void updateAllies(int deltaMs);
