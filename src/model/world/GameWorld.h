@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <cstdint>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -78,6 +79,7 @@ public:
     int playerLevel() const;
     int playerExperience() const;
     int playerExperienceToNextLevel() const;
+    std::int64_t score() const;
     bool isPlayerDead() const;
     bool isUpgradeChoicePending() const;
     int dashCooldownMs() const;
@@ -127,6 +129,7 @@ private:
     void applyLevelUp();
     void createSkillUpgradeChoices();
     void applySkillUpgrade(const SkillUpgradeOption &option);
+    void addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage);
     bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
     void updatePoisons(int deltaMs);
     static void reduceCooldowns(Unit &unit, int deltaMs);
@@ -157,6 +160,7 @@ private:
     int m_playerLevel = 1;
     int m_playerExperience = 0;
     int m_playerExperienceToNextLevel = 20;
+    std::int64_t m_score = 0;
     bool m_playerDead = false;
     bool m_upgradeChoicePending = false;
     int m_nextSkillOptionId = 1;

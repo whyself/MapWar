@@ -2,6 +2,7 @@
 
 #include "model/core/Unit.h"
 #include "model/progression/BalanceConfig.h"
+#include "model/world/GameWorld.h"
 
 class ProgressionTest : public QObject
 {
@@ -25,6 +26,34 @@ private slots:
         QCOMPARE(BalanceConfig::playerMoveCooldownMs(1), 220);
         QCOMPARE(BalanceConfig::playerMoveCooldownMs(50), 171);
         QCOMPARE(BalanceConfig::playerMoveCooldownMs(100), 120);
+    }
+
+    void playerStopsAtLevelOneHundredWithoutHealingOnLevelUp()
+    {
+        GameWorld world(20, 20);
+        world.player().hp = 40;
+        while (world.playerLevel() < 100) {
+            world.addExperienceForTesting(1000000);
+            if (world.isUpgradeChoicePending()) {
+                QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
+            }
+        }
+        QCOMPARE(world.playerLevel(), 100);
+        QCOMPARE(world.player().hp, 40);
+        QCOMPARE(world.player().attackPower, 109);
+        QCOMPARE(world.player().attackCooldownMs, 170);
+        QCOMPARE(world.player().moveCooldownMs, 120);
+        QCOMPARE(world.playerExperienceToNextLevel(), 0);
+    }
+
+    void scoreUsesActualDamageWithoutOverkill()
+    {
+        GameWorld world(8, 8);
+        world.setPlayerPosition({2, 2});
+        world.player().attackPower = 50;
+        world.addEnemy({3, 2});
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+        QCOMPARE(world.score(), std::int64_t(35));
     }
 };
 

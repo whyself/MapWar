@@ -8,6 +8,7 @@
 
 #include "model/ai/EnemyAiSystem.h"
 #include "model/combat/CombatSystem.h"
+#include "model/progression/BalanceConfig.h"
 
 namespace {
 std::pair<int, int> keyFor(Point point)
@@ -81,6 +82,11 @@ int GameWorld::playerExperience() const
 int GameWorld::playerExperienceToNextLevel() const
 {
     return m_playerExperienceToNextLevel;
+}
+
+std::int64_t GameWorld::score() const
+{
+    return m_score;
 }
 
 bool GameWorld::isPlayerDead() const
@@ -540,6 +546,7 @@ void GameWorld::recordDeathEvent(const Unit &unit)
 bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction)
 {
     const AttackResult result = CombatSystem::attack(attacker, *enemy);
+    addScoreForPlayerFactionDamage(attacker.faction, result.damageDealt);
     recordCombatEvent(attacker, *enemy, direction);
     if (m_poisonDamagePerSecond > 0 && result.damageDealt > 0) {
         enemy->poisonDps = std::max(enemy->poisonDps, m_poisonDamagePerSecond);
@@ -556,8 +563,10 @@ void GameWorld::updatePoisons(int deltaMs)
 {
     for (auto enemy = m_enemies.begin(); enemy != m_enemies.end();) {
         if (enemy->poisonDps > 0 && enemy->poisonRemainingMs > 0) {
+            const int previousHp = enemy->hp;
             const int damage = std::max(1, enemy->poisonDps * deltaMs / 1000);
             enemy->hp = std::max(0, enemy->hp - damage);
+            addScoreForPlayerFactionDamage(Faction::Player, previousHp - enemy->hp);
             enemy->poisonRemainingMs = std::max(0, enemy->poisonRemainingMs - deltaMs);
             if (enemy->hp == 0) {
                 recordDeathEvent(*enemy);
@@ -640,7 +649,7 @@ Unit GameWorld::createScaledEnemy(int id, Point position) const
 
 void GameWorld::awardExperience(int amount)
 {
-    if (amount <= 0) {
+    if (amount <= 0 || m_playerLevel >= BalanceConfig::maxPlayerLevel) {
         return;
     }
 
@@ -656,17 +665,28 @@ void GameWorld::awardExperience(int amount)
 
 void GameWorld::applyLevelUp()
 {
+    if (m_playerLevel >= BalanceConfig::maxPlayerLevel) {
+        m_playerExperience = 0;
+        m_playerExperienceToNextLevel = 0;
+        return;
+    }
     ++m_playerLevel;
     m_player.level = m_playerLevel;
-    m_playerExperienceToNextLevel = experienceRequiredForLevel(m_playerLevel);
-    m_player.maxHp += 15;
-    m_player.hp = std::min(m_player.maxHp, m_player.hp + 30);
-    m_player.attackPower += 2;
-    m_player.moveCooldownMs = std::max(120, m_player.moveCooldownMs - 4);
-    m_player.attackCooldownMs = std::max(170, m_player.attackCooldownMs - 4);
+    m_playerExperienceToNextLevel = BalanceConfig::experienceRequiredForLevel(m_playerLevel);
+    m_player.maxHp += BalanceConfig::playerHpPerLevel;
+    m_player.attackPower += BalanceConfig::playerAttackPerLevel;
+    m_player.moveCooldownMs = BalanceConfig::playerMoveCooldownMs(m_playerLevel);
+    m_player.attackCooldownMs = BalanceConfig::playerAttackCooldownMs(m_playerLevel);
 
     if (m_playerLevel % 5 == 0) {
         createSkillUpgradeChoices();
+    }
+}
+
+void GameWorld::addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage)
+{
+    if (sourceFaction == Faction::Player && actualDamage > 0) {
+        m_score += actualDamage;
     }
 }
 

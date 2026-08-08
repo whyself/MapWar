@@ -4,7 +4,10 @@
 
 struct AttackResult
 {
+    int attemptedDamage = 0;
     int damageDealt = 0;
+    int reflectedDamage = 0;
+    bool blocked = false;
     bool targetKilled = false;
 };
 

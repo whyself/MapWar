@@ -15,6 +15,7 @@ class GameController : public QObject
     Q_PROPERTY(int playerLevel READ playerLevel NOTIFY stateChanged)
     Q_PROPERTY(int playerExperience READ playerExperience NOTIFY stateChanged)
     Q_PROPERTY(int playerExperienceToNextLevel READ playerExperienceToNextLevel NOTIFY stateChanged)
+    Q_PROPERTY(qint64 score READ score NOTIFY stateChanged)
     Q_PROPERTY(bool playerDead READ playerDead NOTIFY stateChanged)
     Q_PROPERTY(bool upgradeChoicePending READ upgradeChoicePending NOTIFY stateChanged)
     Q_PROPERTY(int cameraX READ cameraX NOTIFY stateChanged)
@@ -30,6 +31,7 @@ public:
     int playerLevel() const;
     int playerExperience() const;
     int playerExperienceToNextLevel() const;
+    qint64 score() const;
     bool playerDead() const;
     bool upgradeChoicePending() const;
     int cameraX() const;

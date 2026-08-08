@@ -98,6 +98,11 @@ QVariantList GameController::visibleTiles(int columns, int rows) const
     return SnapshotMapper::visibleTiles(m_world, cameraX(), cameraY(), columns, rows);
 }
 
+qint64 GameController::score() const
+{
+    return static_cast<qint64>(m_world.score());
+}
+
 QVariantList GameController::visibleUnits() const
 {
     return SnapshotMapper::visibleUnits(m_world, cameraX(), cameraY());

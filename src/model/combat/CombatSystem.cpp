@@ -8,6 +8,7 @@ AttackResult CombatSystem::attack(Unit &attacker, Unit &target)
     target.hp = std::max(0, target.hp - attacker.attackPower);
 
     AttackResult result;
+    result.attemptedDamage = attacker.attackPower;
     result.damageDealt = previousHp - target.hp;
     result.targetKilled = target.hp == 0;
 
