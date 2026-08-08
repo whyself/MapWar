@@ -14,6 +14,7 @@ set(MAPWAR_MODEL_SOURCES
     src/model/combat/CombatSystem.cpp
     src/model/progression/SkillSystem.cpp
     src/model/ai/EnemyAiSystem.cpp
+    src/model/ai/AllyAiSystem.cpp
     src/model/world/GameWorld.cpp
 )
 

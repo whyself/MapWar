@@ -98,6 +98,47 @@ private slots:
         QVERIFY(dash.tryPlayerDash(Direction::Right));
         QCOMPARE(dash.enemies().front().hp, 15);
     }
+
+    void piercingLanceExtendsThroughLandingEnemies()
+    {
+        GameWorld world(30, 5);
+        world.setPlayerPosition({2, 2});
+        world.evolveForTesting(EvolutionId::PiercingLance);
+        world.player().attackPower = 10;
+        world.addEnemy({12, 2});
+        world.addEnemy({13, 2});
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+        QCOMPARE(world.player().position, Point({14, 2}));
+        QCOMPARE(world.score(), std::int64_t(70));
+    }
+
+    void poisonKillCreatesInheritedAlly()
+    {
+        GameWorld world(10, 10);
+        world.evolveForTesting(EvolutionId::Reanimation);
+        const int id = world.addEnemy({1, 1});
+        Unit &enemy = world.enemyByIdForTesting(id);
+        enemy.hp = 1;
+        const int inheritedAttack = enemy.attackPower;
+        world.applyPoisonForTesting(id, world.player().id, 50, 3000);
+        world.tick(1000);
+        QCOMPARE(world.allies().size(), std::size_t(1));
+        QCOMPARE(world.allies().front().hp, world.allies().front().maxHp);
+        QCOMPARE(world.allies().front().attackPower, inheritedAttack);
+    }
+
+    void allyTargetsNearestEnemyAndAddsScore()
+    {
+        GameWorld world(12, 6);
+        const int allyId = world.addAllyForTesting({2, 2});
+        const int enemyId = world.addEnemy({5, 2});
+        world.addEnemy({10, 2});
+        world.stepAllyAiForTesting(allyId);
+        world.stepAllyAiForTesting(allyId);
+        world.stepAllyAiForTesting(allyId);
+        QCOMPARE(world.enemyByIdForTesting(enemyId).hp, 29);
+        QCOMPARE(world.score(), std::int64_t(6));
+    }
 };
 
 QTEST_MAIN(SkillTest)

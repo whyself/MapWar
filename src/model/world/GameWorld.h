@@ -59,6 +59,7 @@ public:
     Unit &player();
     const Unit &player() const;
     const std::vector<Unit> &enemies() const;
+    const std::vector<Unit> &allies() const;
     int tokens() const;
     void addTokensForTesting(int tokens);
     void addExperienceForTesting(int experience);
@@ -90,6 +91,9 @@ public:
     Unit &enemyByIdForTesting(int id);
     void damagePlayerForTesting(int enemyId, int damage);
     void applyPoisonForTesting(int enemyId, int ownerId, int dps, int durationMs);
+    int addAllyForTesting(Point position);
+    Unit &allyByIdForTesting(int id);
+    void stepAllyAiForTesting(int id);
     void addPoisonDamageForTesting(int damagePerSecond);
     int upgradeLevel(UpgradeType type) const;
     int upgradeCost(UpgradeType type) const;
@@ -125,11 +129,14 @@ private:
     bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
     int damagePlayer(Unit &attacker, int attemptedDamage);
     void updatePoisons(int deltaMs);
+    void updateAllies(int deltaMs);
+    void stepAlly(Unit &ally);
     static void reduceCooldowns(Unit &unit, int deltaMs);
 
     TileMap m_map;
     Unit m_player;
     std::vector<Unit> m_enemies;
+    std::vector<Unit> m_allies;
     std::mt19937 m_rng;
     int m_nextUnitId = 2;
     int m_tokens = 0;

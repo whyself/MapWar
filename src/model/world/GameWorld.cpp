@@ -7,6 +7,7 @@
 #include <random>
 
 #include "model/ai/EnemyAiSystem.h"
+#include "model/ai/AllyAiSystem.h"
 #include "model/combat/CombatSystem.h"
 #include "model/progression/BalanceConfig.h"
 
@@ -53,6 +54,11 @@ const Unit &GameWorld::player() const
 const std::vector<Unit> &GameWorld::enemies() const
 {
     return m_enemies;
+}
+
+const std::vector<Unit> &GameWorld::allies() const
+{
+    return m_allies;
 }
 
 int GameWorld::tokens() const
@@ -227,6 +233,30 @@ void GameWorld::applyPoisonForTesting(int enemyId, int ownerId, int dps, int dur
     enemy.poisonOwnerId = ownerId;
 }
 
+int GameWorld::addAllyForTesting(Point position)
+{
+    Unit ally = Unit::createEnemy(m_nextUnitId++, position);
+    ally.kind = UnitKind::Ally;
+    ally.faction = Faction::Player;
+    ally.ownerId = m_player.id;
+    const int id = ally.id;
+    m_allies.push_back(ally);
+    rebuildOccupancy();
+    return id;
+}
+
+Unit &GameWorld::allyByIdForTesting(int id)
+{
+    return *std::find_if(m_allies.begin(), m_allies.end(), [id](const Unit &unit) {
+        return unit.id == id;
+    });
+}
+
+void GameWorld::stepAllyAiForTesting(int id)
+{
+    stepAlly(allyByIdForTesting(id));
+}
+
 int GameWorld::upgradeLevel(UpgradeType type) const
 {
     const auto found = m_upgradeLevels.find(type);
@@ -314,7 +344,8 @@ bool GameWorld::tryPlayerDash(Direction direction)
     int enemiesPierced = 0;
     const int baseAttackPower = m_player.attackPower;
 
-    for (int step = 0; step < dashDistance(); ++step) {
+    int maximumSteps = dashDistance();
+    for (int step = 0; step < maximumSteps; ++step) {
         const Point target = end + offsetFor(direction);
         if (!m_map.isPassable(target)) {
             break;
@@ -337,6 +368,10 @@ bool GameWorld::tryPlayerDash(Direction direction)
                 enemiesKilled++;
             }
             enemiesPierced++;
+
+            if (m_skills.piercingLance && step == maximumSteps - 1) {
+                ++maximumSteps;
+            }
 
             if (!m_skills.piercingLance) {
                 break;
@@ -438,26 +473,36 @@ void GameWorld::tick(int deltaMs)
     m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownRemainingMs - deltaMs);
     m_skills.explosionCooldownRemainingMs = std::max(0, m_skills.explosionCooldownRemainingMs - deltaMs);
     updatePoisons(deltaMs);
+    updateAllies(deltaMs);
     for (Unit &enemy : m_enemies) {
         reduceCooldowns(enemy, deltaMs);
-
-        const int distanceToPlayer = std::max(std::abs(enemy.position.x - m_player.position.x),
-                                              std::abs(enemy.position.y - m_player.position.y));
-        if (distanceToPlayer > 18) {
+        Unit *target = &m_player;
+        int targetDistance = std::abs(enemy.position.x - m_player.position.x)
+            + std::abs(enemy.position.y - m_player.position.y);
+        for (Unit &ally : m_allies) {
+            const int distance = std::abs(enemy.position.x - ally.position.x)
+                + std::abs(enemy.position.y - ally.position.y);
+            if (ally.hp > 0 && distance < targetDistance) {
+                target = &ally;
+                targetDistance = distance;
+            }
+        }
+        if (targetDistance > 18) {
             continue;
         }
 
         if (enemy.attackState == AttackState::WindingUp && enemy.attackWindupRemainingMs == 0) {
-            if (EnemyAiSystem::isAdjacent(enemy.position, m_player.position)) {
-                damagePlayer(enemy, enemy.attackPower);
-                if (m_player.position.x < enemy.position.x) {
-                    recordCombatEvent(enemy, m_player, Direction::Left);
-                } else if (m_player.position.x > enemy.position.x) {
-                    recordCombatEvent(enemy, m_player, Direction::Right);
-                } else if (m_player.position.y < enemy.position.y) {
-                    recordCombatEvent(enemy, m_player, Direction::Up);
+            if (EnemyAiSystem::isAdjacent(enemy.position, target->position)) {
+                if (target == &m_player) damagePlayer(enemy, enemy.attackPower);
+                else CombatSystem::attack(enemy, *target);
+                if (target->position.x < enemy.position.x) {
+                    recordCombatEvent(enemy, *target, Direction::Left);
+                } else if (target->position.x > enemy.position.x) {
+                    recordCombatEvent(enemy, *target, Direction::Right);
+                } else if (target->position.y < enemy.position.y) {
+                    recordCombatEvent(enemy, *target, Direction::Up);
                 } else {
-                    recordCombatEvent(enemy, m_player, Direction::Down);
+                    recordCombatEvent(enemy, *target, Direction::Down);
                 }
                 if (m_player.hp <= 0) {
                     m_playerDead = true;
@@ -472,7 +517,7 @@ void GameWorld::tick(int deltaMs)
             enemy.attackState = AttackState::Ready;
         }
 
-        if (EnemyAiSystem::isAdjacent(enemy.position, m_player.position)) {
+        if (EnemyAiSystem::isAdjacent(enemy.position, target->position)) {
             if (enemy.attackState == AttackState::Ready && enemy.attackCooldownRemainingMs == 0) {
                 enemy.attackState = AttackState::WindingUp;
                 enemy.attackWindupRemainingMs = 250;
@@ -482,7 +527,7 @@ void GameWorld::tick(int deltaMs)
 
         if (enemy.moveCooldownRemainingMs == 0) {
             m_occupancy.erase(keyFor(enemy.position));
-            const Point next = EnemyAiSystem::chooseGreedyStep(enemy, m_player, m_map, [&](Point point) {
+            const Point next = EnemyAiSystem::chooseGreedyStep(enemy, *target, m_map, [&](Point point) {
                 return isOccupied(point);
             });
             if (next != enemy.position) {
@@ -538,6 +583,46 @@ void GameWorld::rebuildOccupancy()
     for (const Unit &enemy : m_enemies) {
         m_occupancy[keyFor(enemy.position)] = enemy.id;
     }
+    for (const Unit &ally : m_allies) {
+        m_occupancy[keyFor(ally.position)] = ally.id;
+    }
+}
+
+void GameWorld::updateAllies(int deltaMs)
+{
+    for (Unit &ally : m_allies) {
+        reduceCooldowns(ally, deltaMs);
+        if (ally.moveCooldownRemainingMs == 0 && ally.attackCooldownRemainingMs == 0) {
+            stepAlly(ally);
+        }
+    }
+    m_allies.erase(std::remove_if(m_allies.begin(), m_allies.end(), [](const Unit &ally) {
+        return ally.hp <= 0;
+    }), m_allies.end());
+    rebuildOccupancy();
+}
+
+void GameWorld::stepAlly(Unit &ally)
+{
+    if (m_enemies.empty()) return;
+    auto target = std::min_element(m_enemies.begin(), m_enemies.end(), [&](const Unit &a, const Unit &b) {
+        const int da = std::abs(a.position.x - ally.position.x) + std::abs(a.position.y - ally.position.y);
+        const int db = std::abs(b.position.x - ally.position.x) + std::abs(b.position.y - ally.position.y);
+        return da < db;
+    });
+    if (EnemyAiSystem::isAdjacent(ally.position, target->position)) {
+        const AttackResult result = CombatSystem::attack(ally, *target);
+        addScoreForPlayerFactionDamage(ally.faction, result.damageDealt);
+        ally.attackCooldownRemainingMs = ally.attackCooldownMs;
+        return;
+    }
+    m_occupancy.erase(keyFor(ally.position));
+    const Point next = AllyAiSystem::chooseStep(ally, *target, m_map, [&](Point point) {
+        return isOccupied(point);
+    });
+    ally.position = next;
+    ally.moveCooldownRemainingMs = ally.moveCooldownMs;
+    rebuildOccupancy();
 }
 
 void GameWorld::recordCombatEvent(const Unit &attacker, const Unit &target, Direction direction)
@@ -623,6 +708,21 @@ void GameWorld::updatePoisons(int deltaMs)
             addScoreForPlayerFactionDamage(Faction::Player, previousHp - enemy->hp);
             enemy->poisonRemainingMs -= activeDelta;
             if (enemy->hp == 0) {
+                if (m_skills.reanimation && enemy->kind == UnitKind::NormalEnemy) {
+                    Unit ally = *enemy;
+                    ally.id = m_nextUnitId++;
+                    ally.kind = UnitKind::Ally;
+                    ally.faction = Faction::Player;
+                    ally.ownerId = m_player.id;
+                    ally.hp = ally.maxHp;
+                    ally.poisonDps = 0;
+                    ally.poisonRemainingMs = 0;
+                    ally.poisonDamageRemainder = 0;
+                    ally.attackState = AttackState::Ready;
+                    ally.attackCooldownRemainingMs = 0;
+                    ally.moveCooldownRemainingMs = 0;
+                    m_allies.push_back(ally);
+                }
                 recordDeathEvent(*enemy);
                 awardExperience(enemy->experienceReward);
                 enemy = m_enemies.erase(enemy);
