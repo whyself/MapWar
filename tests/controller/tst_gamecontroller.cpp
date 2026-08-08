@@ -1,6 +1,7 @@
 #include <QtTest/QtTest>
 
 #include "controller/GameController.h"
+#include "controller/SnapshotMapper.h"
 #include "model/core/Direction.h"
 #include "model/world/GameWorld.h"
 
@@ -110,6 +111,37 @@ private slots:
         const QVariantMap status = controller.skillStatus();
         QVERIFY(status.value("dashCooldownMs").toInt() > 0);
         QVERIFY(status.value("explosionCooldownMs").toInt() > 0);
+    }
+
+    void controllerPublishesScoreAndBossSnapshots()
+    {
+        GameController controller(42u);
+        QVERIFY(controller.metaObject()->indexOfProperty("score") >= 0);
+
+        GameWorld world(30, 30);
+        world.addAllyForTesting({5, 5});
+        world.addBossForTesting({10, 10}, 1000);
+        const QVariantList units = SnapshotMapper::visibleUnits(world, 15, 15);
+        bool allyFound = false;
+        bool bossFound = false;
+        for (const QVariant &entry : units) {
+            const QVariantMap unit = entry.toMap();
+            if (unit.value("type") == "ally") allyFound = unit.value("faction") == "player";
+            if (unit.value("type") == "boss") bossFound = unit.value("footprintSize").toInt() == 3;
+        }
+        QVERIFY(allyFound);
+        QVERIFY(bossFound);
+        QCOMPARE(SnapshotMapper::activeBoss(world).value("maxHp").toInt(), 1000);
+    }
+
+    void mapperPublishesEvolutionNamesAndWarnings()
+    {
+        GameWorld world(30, 30);
+        world.evolveForTesting(EvolutionId::PiercingLance);
+        const int id = world.addBossForTesting({10, 10}, 1000);
+        world.startBossCrossForTesting(id);
+        QCOMPARE(SnapshotMapper::skillStatus(world).value("dashName").toString(), QString("贯穿之枪"));
+        QVERIFY(!SnapshotMapper::crossTelegraphs(world).isEmpty());
     }
 };
 

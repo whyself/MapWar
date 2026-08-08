@@ -15,6 +15,7 @@ Item {
     required property var explosionEffects
     required property var thornsEffects
     required property var thornsBursts
+    required property var crossWarnings
     required property real renderCameraX
     required property real renderCameraY
 
@@ -62,6 +63,14 @@ Item {
                 ctx.strokeRect(x, y, scene.tileSize, scene.tileSize)
             }
 
+            for (let w = 0; w < scene.crossWarnings.length; ++w) {
+                const warning = scene.crossWarnings[w]
+                const x = (warning.worldX - viewStartX) * scene.tileSize
+                const y = (warning.worldY - viewStartY) * scene.tileSize
+                ctx.fillStyle = "rgba(255, 55, 45, 0.38)"
+                ctx.fillRect(x, y, scene.tileSize, scene.tileSize)
+            }
+
             for (let e = 0; e < scene.explosionEffects.length; ++e) {
                 const effect = scene.explosionEffects[e]
                 const progress = 1 - Math.max(0, effect.ttl / 360)
@@ -99,15 +108,16 @@ Item {
                     displayY = dash.fromY + (dash.toY - dash.fromY) * eased
                 }
 
-                const unitX = (displayX + leanX - viewStartX) * scene.tileSize
-                const unitY = (displayY + leanY - viewStartY) * scene.tileSize
+                const footprint = unit.footprintSize || 1
+                const unitX = (displayX + leanX - viewStartX - (footprint - 1) / 2) * scene.tileSize
+                const unitY = (displayY + leanY - viewStartY - (footprint - 1) / 2) * scene.tileSize
                 const horizontalLean = Math.abs(leanX) > Math.abs(leanY)
                 const stretch = attack ? Math.sin(attackProgress * Math.PI) * 4 : 0
                 const poisoned = unit.type === "enemy" && unit.poisonRemainingMs > 0
                 const poisonPulse = poisoned ? (0.45 + 0.35 * Math.sin(Date.now() / 90)) : 0
                 const inset = hit ? 2 : 4
-                const width = scene.tileSize - inset * 2 + (horizontalLean ? stretch : -stretch * 0.5)
-                const height = scene.tileSize - inset * 2 + (!horizontalLean ? stretch : -stretch * 0.5)
+                const width = scene.tileSize * footprint - inset * 2 + (horizontalLean ? stretch : -stretch * 0.5)
+                const height = scene.tileSize * footprint - inset * 2 + (!horizontalLean ? stretch : -stretch * 0.5)
 
                 if (poisoned) {
                     ctx.globalAlpha = poisonPulse
@@ -117,7 +127,8 @@ Item {
                 }
 
                 ctx.fillStyle = poisoned ? "#8e44ad"
-                    : (hit ? "#f4f0df" : (unit.type === "player" ? "#2f80ed" : "#d64545"))
+                    : (hit ? "#f4f0df" : (unit.type === "player" ? "#2f80ed"
+                       : (unit.type === "ally" ? "#32b9c7" : (unit.type === "boss" ? "#7d2235" : "#d64545"))))
                 ctx.fillRect(unitX + inset, unitY + inset, width, height)
 
                 if (thorn) {
@@ -126,12 +137,12 @@ Item {
                     ctx.strokeRect(unitX + 2, unitY + 2, scene.tileSize - 4, scene.tileSize - 4)
                 }
 
-                if (unit.type === "enemy") {
+                if (unit.type === "enemy" || unit.type === "boss" || unit.type === "ally") {
                     const hpRatio = Math.max(0, Math.min(1, unit.hp / Math.max(1, unit.maxHp)))
                     ctx.fillStyle = "rgba(0, 0, 0, 0.55)"
-                    ctx.fillRect(unitX + 2, unitY - 7, scene.tileSize - 4, 4)
+                    ctx.fillRect(unitX + 2, unitY - 7, scene.tileSize * footprint - 4, 4)
                     ctx.fillStyle = hpRatio > 0.45 ? "#71e57f" : "#ff725f"
-                    ctx.fillRect(unitX + 2, unitY - 7, (scene.tileSize - 4) * hpRatio, 4)
+                    ctx.fillRect(unitX + 2, unitY - 7, (scene.tileSize * footprint - 4) * hpRatio, 4)
                     ctx.fillStyle = "#ffffff"
                     ctx.font = "11px sans-serif"
                     ctx.fillText("Lv." + unit.level, unitX + 3, unitY - 10)

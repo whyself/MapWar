@@ -12,7 +12,7 @@ Item {
         anchors.top: parent.top
         anchors.margins: 12
         width: 300
-        height: 142
+        height: 160
         color: "#19211d"
         border.color: "#33443b"
         radius: 6
@@ -24,6 +24,7 @@ Item {
             Text { color: "white"; font.pixelSize: 18; text: "等级 " + hud.gameController.playerLevel + "   生命 " + hud.gameController.playerHp + " / " + hud.gameController.playerMaxHp }
             ProgressBar { width: parent.width; height: 10; from: 0; to: hud.gameController.playerExperienceToNextLevel; value: hud.gameController.playerExperience }
             Text { color: "#d8e8d2"; font.pixelSize: 13; text: "经验 " + hud.gameController.playerExperience + " / " + hud.gameController.playerExperienceToNextLevel }
+            Text { color: "#f1c46a"; font.pixelSize: 13; text: "分数 " + hud.gameController.score }
             Text {
                 color: "#9eb4a8"
                 font.pixelSize: 13
@@ -52,13 +53,13 @@ Item {
             Text { color: "#f5fff1"; font.pixelSize: 14; text: "技能" }
             SkillCooldownBar {
                 width: parent.width
-                label: "空格 冲刺"
+                label: hud.skillStatus.dashUnlocked ? ("空格 " + (hud.skillStatus.dashName || "冲刺")) : "空格 未解锁"
                 cooldownMs: hud.skillStatus.dashCooldownMs || 1
                 remainingMs: hud.skillStatus.dashCooldownRemainingMs || 0
             }
             SkillCooldownBar {
                 width: parent.width
-                label: "E 爆炸"
+                label: hud.skillStatus.explosionUnlocked ? ("E " + (hud.skillStatus.explosionName || "爆炸")) : "E 未解锁"
                 cooldownMs: hud.skillStatus.explosionCooldownMs || 1
                 remainingMs: hud.skillStatus.explosionCooldownRemainingMs || 0
             }

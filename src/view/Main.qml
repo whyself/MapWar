@@ -34,6 +34,7 @@ ApplicationWindow {
     property var skillCards: []
     property var currentSkillStatus: ({})
     property var currentBoss: ({})
+    property var bossWarnings: []
     property real renderCameraX: gameController.cameraX
     property real renderCameraY: gameController.cameraY
 
@@ -46,6 +47,8 @@ ApplicationWindow {
         processDeathEvent()
         currentSkillStatus = gameController.skillStatus()
         skillCards = gameController.upgradeChoicePending ? gameController.skillUpgradeOptions() : []
+        currentBoss = gameController.activeBoss()
+        bossWarnings = gameController.crossTelegraphs()
         gameScene.requestPaint()
     }
 
@@ -84,6 +87,8 @@ ApplicationWindow {
                 hp: unit.hp || 0,
                 maxHp: unit.maxHp || 1,
                 level: unit.level || 1,
+                faction: unit.faction || "hostile",
+                footprintSize: unit.footprintSize || 1,
                 poisonDps: unit.poisonDps || 0,
                 poisonRemainingMs: unit.poisonRemainingMs || 0
             })
@@ -273,6 +278,8 @@ ApplicationWindow {
             root.currentSkillStatus = gameController.skillStatus()
             root.skillCards = gameController.upgradeChoicePending
                 ? gameController.skillUpgradeOptions() : []
+            root.currentBoss = gameController.activeBoss()
+            root.bossWarnings = gameController.crossTelegraphs()
             root.updateAnimations(interval)
             gameScene.requestPaint()
         }
@@ -318,6 +325,7 @@ ApplicationWindow {
             explosionEffects: root.explosionEffects
             thornsEffects: root.thornsEffects
             thornsBursts: root.thornsBursts
+            crossWarnings: root.bossWarnings
             renderCameraX: root.renderCameraX
             renderCameraY: root.renderCameraY
             onDirectionPressed: direction => root.moveDirection(direction)

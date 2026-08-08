@@ -11,7 +11,7 @@ GameController::GameController(QObject *parent)
 
 GameController::GameController(quint32 mapSeed, QObject *parent)
     : QObject(parent)
-    , m_world(300, 300)
+    , m_world(300, 300, mapSeed)
     , m_mapSeed(mapSeed)
 {
     seedPrototypeWorld();
@@ -159,6 +159,16 @@ bool GameController::chooseSkillUpgrade(int optionId)
 QVariantMap GameController::skillStatus() const
 {
     return SnapshotMapper::skillStatus(m_world);
+}
+
+QVariantMap GameController::activeBoss() const
+{
+    return SnapshotMapper::activeBoss(m_world);
+}
+
+QVariantList GameController::crossTelegraphs() const
+{
+    return SnapshotMapper::crossTelegraphs(m_world);
 }
 
 bool GameController::explosion()

@@ -53,6 +53,8 @@ public:
     Q_INVOKABLE QVariantList skillUpgradeOptions() const;
     Q_INVOKABLE bool chooseSkillUpgrade(int optionId);
     Q_INVOKABLE QVariantMap skillStatus() const;
+    Q_INVOKABLE QVariantMap activeBoss() const;
+    Q_INVOKABLE QVariantList crossTelegraphs() const;
     Q_INVOKABLE bool explosion();
     Q_INVOKABLE bool dashUp();
     Q_INVOKABLE bool dashDown();

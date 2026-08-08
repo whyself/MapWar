@@ -1,5 +1,7 @@
 #include "SnapshotMapper.h"
 
+#include <algorithm>
+
 #include "model/world/GameWorld.h"
 
 namespace {
@@ -53,6 +55,8 @@ QVariantList SnapshotMapper::visibleUnits(const GameWorld &world, int cameraX, i
     QVariantMap player;
     player[QStringLiteral("id")] = world.player().id;
     player[QStringLiteral("type")] = QStringLiteral("player");
+    player[QStringLiteral("faction")] = QStringLiteral("player");
+    player[QStringLiteral("footprintSize")] = 1;
     player[QStringLiteral("x")] = world.player().position.x - camera.x;
     player[QStringLiteral("y")] = world.player().position.y - camera.y;
     player[QStringLiteral("worldX")] = world.player().position.x;
@@ -66,6 +70,8 @@ QVariantList SnapshotMapper::visibleUnits(const GameWorld &world, int cameraX, i
         QVariantMap unit;
         unit[QStringLiteral("id")] = enemy.id;
         unit[QStringLiteral("type")] = QStringLiteral("enemy");
+        unit[QStringLiteral("faction")] = QStringLiteral("hostile");
+        unit[QStringLiteral("footprintSize")] = 1;
         unit[QStringLiteral("x")] = enemy.position.x - camera.x;
         unit[QStringLiteral("y")] = enemy.position.y - camera.y;
         unit[QStringLiteral("worldX")] = enemy.position.x;
@@ -77,6 +83,17 @@ QVariantList SnapshotMapper::visibleUnits(const GameWorld &world, int cameraX, i
         unit[QStringLiteral("poisonRemainingMs")] = enemy.poisonRemainingMs;
         units.append(unit);
     }
+    const auto appendUnit = [&](const Unit &source, const QString &type, const QString &faction) {
+        QVariantMap unit;
+        unit["id"] = source.id; unit["type"] = type; unit["faction"] = faction;
+        unit["x"] = source.position.x - camera.x; unit["y"] = source.position.y - camera.y;
+        unit["worldX"] = source.position.x; unit["worldY"] = source.position.y;
+        unit["hp"] = source.hp; unit["maxHp"] = source.maxHp; unit["level"] = source.level;
+        unit["footprintSize"] = source.footprintSize;
+        units.append(unit);
+    };
+    for (const Unit &ally : world.allies()) appendUnit(ally, "ally", "player");
+    for (const Unit &boss : world.bosses()) appendUnit(boss, "boss", "hostile");
     return units;
 }
 
@@ -179,15 +196,33 @@ QVariantMap SnapshotMapper::skillStatus(const GameWorld &world)
     status[QStringLiteral("poisonDamagePerSecond")] = world.poisonDamagePerSecond();
     status[QStringLiteral("advancedDash")] = world.hasAdvancedDash();
     status[QStringLiteral("advancedExplosion")] = world.hasAdvancedExplosion();
+    status[QStringLiteral("lifestealUnlocked")] = world.skills().lifestealUnlocked;
+    status[QStringLiteral("retributionUnlocked")] = world.skills().retributionUnlocked;
+    status[QStringLiteral("poisonUnlocked")] = world.skills().poisonUnlocked;
+    status[QStringLiteral("explosionUnlocked")] = world.skills().explosionUnlocked;
+    status[QStringLiteral("dashUnlocked")] = world.skills().dashUnlocked;
+    status[QStringLiteral("dashName")] = world.skills().piercingLance ? QStringLiteral("贯穿之枪") : QStringLiteral("冲刺");
+    status[QStringLiteral("explosionName")] = world.skills().artIsExplosion ? QStringLiteral("爆炸就是艺术") : QStringLiteral("爆炸");
     return status;
 }
 
-QVariantMap SnapshotMapper::activeBoss(const GameWorld &)
+QVariantMap SnapshotMapper::activeBoss(const GameWorld &world)
 {
-    return {};
+    if (world.bosses().empty()) return {};
+    const Unit &boss = *std::min_element(world.bosses().begin(), world.bosses().end(),
+        [](const Unit &a, const Unit &b) { return a.id < b.id; });
+    return {{"id", boss.id}, {"name", QStringLiteral("Boss")}, {"hp", boss.hp},
+            {"maxHp", boss.maxHp}, {"worldX", boss.position.x}, {"worldY", boss.position.y}};
 }
 
-QVariantList SnapshotMapper::crossTelegraphs(const GameWorld &)
+QVariantList SnapshotMapper::crossTelegraphs(const GameWorld &world)
 {
-    return {};
+    QVariantList result;
+    for (const CrossTelegraph &telegraph : world.crossTelegraphs()) {
+        for (Point cell : telegraph.cells) {
+            result.append(QVariantMap{{"bossId", telegraph.bossId}, {"worldX", cell.x},
+                                      {"worldY", cell.y}, {"remainingMs", telegraph.remainingMs}});
+        }
+    }
+    return result;
 }
