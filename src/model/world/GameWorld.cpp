@@ -194,6 +194,7 @@ void GameWorld::addPoisonDamageForTesting(int damagePerSecond)
 void GameWorld::unlockSkillForTesting(CardEffect effect)
 {
     SkillSystem::apply(m_skills, effect);
+    m_player.lifeStealPercent = m_skills.lifestealPercent / 100.0;
 }
 
 void GameWorld::evolveForTesting(EvolutionId evolution)
@@ -203,6 +204,27 @@ void GameWorld::evolveForTesting(EvolutionId evolution)
     case EvolutionId::ArtIsExplosion: SkillSystem::apply(m_skills, CardEffect::EvolveArtIsExplosion); break;
     case EvolutionId::Reanimation: SkillSystem::apply(m_skills, CardEffect::EvolveReanimation); break;
     }
+}
+
+Unit &GameWorld::enemyByIdForTesting(int id)
+{
+    return *std::find_if(m_enemies.begin(), m_enemies.end(), [id](const Unit &unit) {
+        return unit.id == id;
+    });
+}
+
+void GameWorld::damagePlayerForTesting(int enemyId, int damage)
+{
+    damagePlayer(enemyByIdForTesting(enemyId), damage);
+}
+
+void GameWorld::applyPoisonForTesting(int enemyId, int ownerId, int dps, int durationMs)
+{
+    Unit &enemy = enemyByIdForTesting(enemyId);
+    enemy.poisonDps = dps;
+    enemy.poisonRemainingMs = durationMs;
+    enemy.poisonDamageRemainder = 0;
+    enemy.poisonOwnerId = ownerId;
 }
 
 int GameWorld::upgradeLevel(UpgradeType type) const
@@ -396,6 +418,14 @@ bool GameWorld::tryPlayerExplosion()
 
 void GameWorld::tick(int deltaMs)
 {
+    m_player.invulnerabilityRemainingMs = std::max(0, m_player.invulnerabilityRemainingMs - deltaMs);
+    if (m_skills.retributionUnlocked && !m_skills.retributionReady) {
+        m_skills.retributionCooldownRemainingMs = std::max(
+            0, m_skills.retributionCooldownRemainingMs - deltaMs);
+        if (m_skills.retributionCooldownRemainingMs == 0) {
+            m_skills.retributionReady = true;
+        }
+    }
     if (m_playerDead || m_upgradeChoicePending) {
         reduceCooldowns(m_player, deltaMs);
         m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownRemainingMs - deltaMs);
@@ -419,15 +449,7 @@ void GameWorld::tick(int deltaMs)
 
         if (enemy.attackState == AttackState::WindingUp && enemy.attackWindupRemainingMs == 0) {
             if (EnemyAiSystem::isAdjacent(enemy.position, m_player.position)) {
-                const AttackResult result = CombatSystem::attack(enemy, m_player);
-                if (m_thornsPercent > 0.0 && result.damageDealt > 0) {
-                    const int thornsDamage = std::max(1, static_cast<int>(std::round(result.damageDealt * m_thornsPercent)));
-                    enemy.hp = std::max(0, enemy.hp - thornsDamage);
-                    if (enemy.hp == 0) {
-                        recordDeathEvent(enemy);
-                        awardExperience(enemy.experienceReward);
-                    }
-                }
+                damagePlayer(enemy, enemy.attackPower);
                 if (m_player.position.x < enemy.position.x) {
                     recordCombatEvent(enemy, m_player, Direction::Left);
                 } else if (m_player.position.x > enemy.position.x) {
@@ -437,7 +459,7 @@ void GameWorld::tick(int deltaMs)
                 } else {
                     recordCombatEvent(enemy, m_player, Direction::Down);
                 }
-                if (result.targetKilled) {
+                if (m_player.hp <= 0) {
                     m_playerDead = true;
                     recordDeathEvent(m_player);
                 }
@@ -568,15 +590,38 @@ bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, D
     return result.targetKilled;
 }
 
+int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
+{
+    if (m_player.invulnerabilityRemainingMs > 0) {
+        return 0;
+    }
+    if (m_skills.retributionUnlocked && m_skills.retributionReady) {
+        const int reflected = attemptedDamage * m_skills.retributionPercent / 100;
+        const int previousHp = attacker.hp;
+        attacker.hp = std::max(0, attacker.hp - reflected);
+        addScoreForPlayerFactionDamage(Faction::Player, previousHp - attacker.hp);
+        m_skills.retributionReady = false;
+        m_skills.retributionCooldownRemainingMs = m_skills.retributionCooldownMs;
+        m_player.invulnerabilityRemainingMs = BalanceConfig::retributionInvulnerabilityMs;
+        return 0;
+    }
+    const int previousHp = m_player.hp;
+    m_player.hp = std::max(0, m_player.hp - attemptedDamage);
+    return previousHp - m_player.hp;
+}
+
 void GameWorld::updatePoisons(int deltaMs)
 {
     for (auto enemy = m_enemies.begin(); enemy != m_enemies.end();) {
         if (enemy->poisonDps > 0 && enemy->poisonRemainingMs > 0) {
+            const int activeDelta = std::min(deltaMs, enemy->poisonRemainingMs);
+            const int scaledDamage = enemy->poisonDps * activeDelta + enemy->poisonDamageRemainder;
+            const int damage = scaledDamage / 1000;
+            enemy->poisonDamageRemainder = scaledDamage % 1000;
             const int previousHp = enemy->hp;
-            const int damage = std::max(1, enemy->poisonDps * deltaMs / 1000);
             enemy->hp = std::max(0, enemy->hp - damage);
             addScoreForPlayerFactionDamage(Faction::Player, previousHp - enemy->hp);
-            enemy->poisonRemainingMs = std::max(0, enemy->poisonRemainingMs - deltaMs);
+            enemy->poisonRemainingMs -= activeDelta;
             if (enemy->hp == 0) {
                 recordDeathEvent(*enemy);
                 awardExperience(enemy->experienceReward);

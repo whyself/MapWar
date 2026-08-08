@@ -87,6 +87,9 @@ public:
     const std::vector<SkillCard> &pendingSkillOptions() const;
     void unlockSkillForTesting(CardEffect effect);
     void evolveForTesting(EvolutionId evolution);
+    Unit &enemyByIdForTesting(int id);
+    void damagePlayerForTesting(int enemyId, int damage);
+    void applyPoisonForTesting(int enemyId, int ownerId, int dps, int durationMs);
     void addPoisonDamageForTesting(int damagePerSecond);
     int upgradeLevel(UpgradeType type) const;
     int upgradeCost(UpgradeType type) const;
@@ -120,6 +123,7 @@ private:
     void applySkillUpgrade(const SkillCard &option);
     void addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage);
     bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
+    int damagePlayer(Unit &attacker, int attemptedDamage);
     void updatePoisons(int deltaMs);
     static void reduceCooldowns(Unit &unit, int deltaMs);
 
