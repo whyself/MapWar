@@ -8,6 +8,7 @@
 
 #include "model/ai/EnemyAiSystem.h"
 #include "model/ai/AllyAiSystem.h"
+#include "model/ai/BossSystem.h"
 #include "model/combat/CombatSystem.h"
 #include "model/progression/BalanceConfig.h"
 
@@ -59,6 +60,19 @@ const std::vector<Unit> &GameWorld::enemies() const
 const std::vector<Unit> &GameWorld::allies() const
 {
     return m_allies;
+}
+
+const std::vector<Unit> &GameWorld::bosses() const { return m_bosses; }
+const std::vector<CrossTelegraph> &GameWorld::crossTelegraphs() const { return m_crossTelegraphs; }
+
+std::vector<Point> GameWorld::occupiedCells(const Unit &unit) const
+{
+    if (unit.footprintSize <= 1) return {unit.position};
+    std::vector<Point> cells;
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+            cells.push_back({unit.position.x + x, unit.position.y + y});
+    return cells;
 }
 
 int GameWorld::tokens() const
@@ -257,6 +271,54 @@ void GameWorld::stepAllyAiForTesting(int id)
     stepAlly(allyByIdForTesting(id));
 }
 
+int GameWorld::addBossForTesting(Point position, int maxHp)
+{
+    Unit boss = Unit::createBoss(m_nextUnitId++, position, maxHp);
+    const int id = boss.id;
+    m_bosses.push_back(boss);
+    rebuildOccupancy();
+    return id;
+}
+
+Unit &GameWorld::bossByIdForTesting(int id)
+{
+    return *std::find_if(m_bosses.begin(), m_bosses.end(), [id](const Unit &u) { return u.id == id; });
+}
+
+bool GameWorld::moveBossForTesting(int id, Direction direction) { return moveBoss(bossByIdForTesting(id), direction); }
+void GameWorld::startBossCrossForTesting(int id) { startBossCross(bossByIdForTesting(id)); }
+void GameWorld::startBossContactForTesting(int id, int targetId)
+{
+    Unit &boss = bossByIdForTesting(id);
+    boss.bossContactTargetId = targetId;
+    boss.bossContactWindupRemainingMs = BalanceConfig::bossContactWindupMs;
+}
+void GameWorld::stepBossAiForTesting(int id)
+{
+    Unit &boss = bossByIdForTesting(id);
+    Unit *target = &m_player;
+    for (Unit &ally : m_allies) {
+        const int da = std::abs(ally.position.x - boss.position.x) + std::abs(ally.position.y - boss.position.y);
+        const int dp = std::abs(target->position.x - boss.position.x) + std::abs(target->position.y - boss.position.y);
+        if (da < dp) target = &ally;
+    }
+    Direction direction = Direction::Right;
+    if (std::abs(target->position.x - boss.position.x) >= std::abs(target->position.y - boss.position.y))
+        direction = target->position.x < boss.position.x ? Direction::Left : Direction::Right;
+    else direction = target->position.y < boss.position.y ? Direction::Up : Direction::Down;
+    moveBoss(boss, direction);
+}
+void GameWorld::damageBossForTesting(int id, int, int damage)
+{
+    Unit &boss = bossByIdForTesting(id);
+    const int previous = boss.hp;
+    boss.hp = std::max(0, boss.hp - damage);
+    addScoreForPlayerFactionDamage(Faction::Player, previous - boss.hp);
+    m_bosses.erase(std::remove_if(m_bosses.begin(), m_bosses.end(), [](const Unit &u) { return u.hp <= 0; }), m_bosses.end());
+    rebuildOccupancy();
+}
+void GameWorld::evaluateLevelMilestonesForTesting() { spawnBossForReachedLevel(); }
+
 int GameWorld::upgradeLevel(UpgradeType type) const
 {
     const auto found = m_upgradeLevels.find(type);
@@ -453,6 +515,13 @@ bool GameWorld::tryPlayerExplosion()
 
 void GameWorld::tick(int deltaMs)
 {
+    if (m_player.poisonDps > 0 && m_player.poisonRemainingMs > 0) {
+        const int active = std::min(deltaMs, m_player.poisonRemainingMs);
+        const int scaled = m_player.poisonDps * active + m_player.poisonDamageRemainder;
+        m_player.hp = std::max(0, m_player.hp - scaled / 1000);
+        m_player.poisonDamageRemainder = scaled % 1000;
+        m_player.poisonRemainingMs -= active;
+    }
     m_player.invulnerabilityRemainingMs = std::max(0, m_player.invulnerabilityRemainingMs - deltaMs);
     if (m_skills.retributionUnlocked && !m_skills.retributionReady) {
         m_skills.retributionCooldownRemainingMs = std::max(
@@ -474,6 +543,7 @@ void GameWorld::tick(int deltaMs)
     m_skills.explosionCooldownRemainingMs = std::max(0, m_skills.explosionCooldownRemainingMs - deltaMs);
     updatePoisons(deltaMs);
     updateAllies(deltaMs);
+    updateBosses(deltaMs);
     for (Unit &enemy : m_enemies) {
         reduceCooldowns(enemy, deltaMs);
         Unit *target = &m_player;
@@ -586,6 +656,9 @@ void GameWorld::rebuildOccupancy()
     for (const Unit &ally : m_allies) {
         m_occupancy[keyFor(ally.position)] = ally.id;
     }
+    for (const Unit &boss : m_bosses) {
+        for (Point cell : occupiedCells(boss)) m_occupancy[keyFor(cell)] = boss.id;
+    }
 }
 
 void GameWorld::initializeEncounter()
@@ -643,6 +716,122 @@ void GameWorld::stepAlly(Unit &ally)
     ally.position = next;
     ally.moveCooldownRemainingMs = ally.moveCooldownMs;
     rebuildOccupancy();
+}
+
+bool GameWorld::moveBoss(Unit &boss, Direction direction)
+{
+    const Point next = boss.position + offsetFor(direction);
+    Unit probe = boss;
+    probe.position = next;
+    for (Point cell : occupiedCells(probe)) {
+        if (cell.x < 0 || cell.y < 0 || cell.x >= m_map.width() || cell.y >= m_map.height()) return false;
+        const auto occupant = unitAt(cell);
+        if (occupant.has_value() && *occupant != boss.id) return false;
+    }
+    for (Point cell : occupiedCells(probe)) {
+        if (m_map.tileAt(cell) == TileType::Stone) m_map.setTile(cell, TileType::Floor);
+    }
+    boss.position = next;
+    boss.moveCooldownRemainingMs = boss.moveCooldownMs;
+    rebuildOccupancy();
+    return true;
+}
+
+void GameWorld::startBossCross(Unit &boss)
+{
+    boss.bossCrossWindupRemainingMs = BalanceConfig::bossCrossWindupMs;
+    m_crossTelegraphs.erase(std::remove_if(m_crossTelegraphs.begin(), m_crossTelegraphs.end(),
+        [&](const CrossTelegraph &t) { return t.bossId == boss.id; }), m_crossTelegraphs.end());
+    m_crossTelegraphs.push_back({boss.id, BossSystem::crossCells(boss.position), BalanceConfig::bossCrossWindupMs});
+}
+
+void GameWorld::applyBossCross(Unit &boss)
+{
+    const auto cells = BossSystem::crossCells(boss.position);
+    const auto contains = [&](Point point) { return std::find(cells.begin(), cells.end(), point) != cells.end(); };
+    if (contains(m_player.position)) {
+        Unit attacker = boss;
+        damagePlayer(attacker, BalanceConfig::bossCrossDamage);
+        m_player.poisonDps = BalanceConfig::bossPoisonDps;
+        m_player.poisonRemainingMs = BalanceConfig::bossPoisonDurationMs;
+        m_player.poisonDamageRemainder = 0;
+    }
+    for (Unit &ally : m_allies) {
+        if (!contains(ally.position)) continue;
+        ally.hp = std::max(0, ally.hp - BalanceConfig::bossCrossDamage);
+        ally.poisonDps = BalanceConfig::bossPoisonDps;
+        ally.poisonRemainingMs = BalanceConfig::bossPoisonDurationMs;
+    }
+    m_crossTelegraphs.erase(std::remove_if(m_crossTelegraphs.begin(), m_crossTelegraphs.end(),
+        [&](const CrossTelegraph &t) { return t.bossId == boss.id; }), m_crossTelegraphs.end());
+}
+
+void GameWorld::updateBosses(int deltaMs)
+{
+    for (CrossTelegraph &telegraph : m_crossTelegraphs)
+        telegraph.remainingMs = std::max(0, telegraph.remainingMs - deltaMs);
+    for (Unit &boss : m_bosses) {
+        reduceCooldowns(boss, deltaMs);
+        if (boss.bossCrossWindupRemainingMs > 0) {
+            boss.bossCrossWindupRemainingMs = std::max(0, boss.bossCrossWindupRemainingMs - deltaMs);
+            if (boss.bossCrossWindupRemainingMs == 0) {
+                applyBossCross(boss);
+                boss.bossCrossCooldownRemainingMs = BalanceConfig::bossCrossCooldownMs;
+            }
+        } else {
+            boss.bossCrossCooldownRemainingMs -= deltaMs;
+            if (boss.bossCrossCooldownRemainingMs <= 0) startBossCross(boss);
+        }
+
+        if (boss.bossContactWindupRemainingMs > 0) {
+            boss.bossContactWindupRemainingMs = std::max(0, boss.bossContactWindupRemainingMs - deltaMs);
+            if (boss.bossContactWindupRemainingMs == 0 && boss.bossContactTargetId == m_player.id) {
+                damagePlayer(boss, BalanceConfig::bossAttackPower);
+                boss.bossContactCooldownRemainingMs = BalanceConfig::bossContactCooldownMs;
+            }
+        } else boss.bossContactCooldownRemainingMs = std::max(0, boss.bossContactCooldownRemainingMs - deltaMs);
+
+        if (boss.bossContactCooldownRemainingMs == 0 && boss.bossContactWindupRemainingMs == 0) {
+            const int dx = std::abs(m_player.position.x - boss.position.x);
+            const int dy = std::abs(m_player.position.y - boss.position.y);
+            if (std::max(dx, dy) <= 2) {
+                boss.bossContactTargetId = m_player.id;
+                boss.bossContactWindupRemainingMs = BalanceConfig::bossContactWindupMs;
+            }
+        }
+
+        if (boss.moveCooldownRemainingMs == 0
+                && boss.bossCrossWindupRemainingMs == 0
+                && boss.bossContactWindupRemainingMs == 0) {
+            stepBossAiForTesting(boss.id);
+        }
+    }
+}
+
+bool GameWorld::spawnBoss(int maxHp)
+{
+    for (int radius = BalanceConfig::spawnMinDistance; radius <= BalanceConfig::spawnMaxDistance; ++radius) {
+        for (Point direction : {Point{1,0}, Point{-1,0}, Point{0,1}, Point{0,-1}}) {
+            Point center{m_player.position.x + direction.x * radius, m_player.position.y + direction.y * radius};
+            Unit probe = Unit::createBoss(m_nextUnitId, center, maxHp);
+            bool valid = true;
+            for (Point cell : occupiedCells(probe)) {
+                if (cell.x < 0 || cell.y < 0 || cell.x >= m_map.width() || cell.y >= m_map.height() || isOccupied(cell)) valid = false;
+            }
+            if (valid) { addBossForTesting(center, maxHp); return true; }
+        }
+    }
+    return false;
+}
+
+void GameWorld::spawnBossForReachedLevel()
+{
+    if (m_playerLevel >= 50 && !m_level50BossSpawned) {
+        m_level50BossSpawned = spawnBoss(1000);
+    }
+    if (m_playerLevel >= 100 && !m_level100BossSpawned) {
+        m_level100BossSpawned = spawnBoss(3000);
+    }
 }
 
 void GameWorld::recordCombatEvent(const Unit &attacker, const Unit &target, Direction direction)
@@ -855,6 +1044,7 @@ void GameWorld::applyLevelUp()
     if (m_playerLevel % 5 == 0) {
         createSkillUpgradeChoices();
     }
+    spawnBossForReachedLevel();
 }
 
 void GameWorld::addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage)

@@ -38,6 +38,11 @@ struct Unit
     int poisonDamageRemainder = 0;
     int poisonOwnerId = 0;
     int invulnerabilityRemainingMs = 0;
+    int bossCrossCooldownRemainingMs = 6000;
+    int bossCrossWindupRemainingMs = 0;
+    int bossContactCooldownRemainingMs = 0;
+    int bossContactWindupRemainingMs = 0;
+    int bossContactTargetId = 0;
     AttackState attackState = AttackState::Ready;
 
     static Unit createPlayer(int id, Point position);

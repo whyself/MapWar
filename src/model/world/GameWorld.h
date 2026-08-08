@@ -39,6 +39,13 @@ struct DeathEvent
     Point position;
 };
 
+struct CrossTelegraph
+{
+    int bossId = 0;
+    std::vector<Point> cells;
+    int remainingMs = 0;
+};
+
 enum class UpgradeType
 {
     AttackPower,
@@ -60,6 +67,9 @@ public:
     const Unit &player() const;
     const std::vector<Unit> &enemies() const;
     const std::vector<Unit> &allies() const;
+    const std::vector<Unit> &bosses() const;
+    const std::vector<CrossTelegraph> &crossTelegraphs() const;
+    std::vector<Point> occupiedCells(const Unit &unit) const;
     int tokens() const;
     void addTokensForTesting(int tokens);
     void addExperienceForTesting(int experience);
@@ -94,6 +104,14 @@ public:
     int addAllyForTesting(Point position);
     Unit &allyByIdForTesting(int id);
     void stepAllyAiForTesting(int id);
+    int addBossForTesting(Point position, int maxHp);
+    Unit &bossByIdForTesting(int id);
+    bool moveBossForTesting(int id, Direction direction);
+    void startBossCrossForTesting(int id);
+    void startBossContactForTesting(int id, int targetId);
+    void stepBossAiForTesting(int id);
+    void damageBossForTesting(int id, int sourceId, int damage);
+    void evaluateLevelMilestonesForTesting();
     void addPoisonDamageForTesting(int damagePerSecond);
     int upgradeLevel(UpgradeType type) const;
     int upgradeCost(UpgradeType type) const;
@@ -132,12 +150,22 @@ private:
     void updatePoisons(int deltaMs);
     void updateAllies(int deltaMs);
     void stepAlly(Unit &ally);
+    void updateBosses(int deltaMs);
+    void spawnBossForReachedLevel();
+    bool spawnBoss(int maxHp);
+    bool moveBoss(Unit &boss, Direction direction);
+    void startBossCross(Unit &boss);
+    void applyBossCross(Unit &boss);
     static void reduceCooldowns(Unit &unit, int deltaMs);
 
     TileMap m_map;
     Unit m_player;
     std::vector<Unit> m_enemies;
     std::vector<Unit> m_allies;
+    std::vector<Unit> m_bosses;
+    std::vector<CrossTelegraph> m_crossTelegraphs;
+    bool m_level50BossSpawned = false;
+    bool m_level100BossSpawned = false;
     std::mt19937 m_rng;
     int m_nextUnitId = 2;
     int m_tokens = 0;

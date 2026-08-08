@@ -15,6 +15,7 @@ set(MAPWAR_MODEL_SOURCES
     src/model/progression/SkillSystem.cpp
     src/model/ai/EnemyAiSystem.cpp
     src/model/ai/AllyAiSystem.cpp
+    src/model/ai/BossSystem.cpp
     src/model/world/GameWorld.cpp
 )
 
@@ -107,5 +108,6 @@ endfunction()
 add_mapwar_test(MapWarWorldTests tests/model/tst_gameworld.cpp)
 add_mapwar_test(MapWarProgressionTests tests/model/tst_progression.cpp)
 add_mapwar_test(MapWarSkillTests tests/model/tst_skills.cpp)
+add_mapwar_test(MapWarBossTests tests/model/tst_boss.cpp)
 add_mapwar_test(MapWarControllerTests tests/controller/tst_gamecontroller.cpp
     ${MAPWAR_CONTROLLER_SOURCES})
