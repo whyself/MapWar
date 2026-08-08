@@ -931,7 +931,11 @@ bool GameWorld::spawnBoss(int maxHp)
             for (Point cell : occupiedCells(probe)) {
                 if (cell.x < 0 || cell.y < 0 || cell.x >= m_map.width() || cell.y >= m_map.height() || isOccupied(cell)) valid = false;
             }
-            if (valid) { addBossForTesting(center, maxHp); return true; }
+            if (valid) {
+                addBossForTesting(center, maxHp);
+                spawnEliteWave(center);
+                return true;
+            }
         }
     }
     return false;
@@ -940,10 +944,10 @@ bool GameWorld::spawnBoss(int maxHp)
 void GameWorld::spawnBossForReachedLevel()
 {
     if (m_playerLevel >= 50 && !m_level50BossSpawned) {
-        m_level50BossSpawned = spawnBoss(1000);
+        m_level50BossSpawned = spawnBoss(BalanceConfig::level50BossHp);
     }
     if (m_playerLevel >= 100 && !m_level100BossSpawned) {
-        m_level100BossSpawned = spawnBoss(3000);
+        m_level100BossSpawned = spawnBoss(BalanceConfig::level100BossHp);
     }
 }
 
@@ -1138,8 +1142,13 @@ bool GameWorld::spawnScaledEnemy()
 
 Unit GameWorld::createScaledEnemy(int id, Point position) const
 {
-    Unit enemy = Unit::createEnemy(id, position);
     const int difficultyLevel = m_elapsedMs / BalanceConfig::enemyDifficultyStepMs;
+    return createEnemyAtDifficulty(id, position, difficultyLevel);
+}
+
+Unit GameWorld::createEnemyAtDifficulty(int id, Point position, int difficultyLevel) const
+{
+    Unit enemy = Unit::createEnemy(id, position);
     enemy.level = 1 + difficultyLevel;
     enemy.maxHp = BalanceConfig::enemyHpAtDifficulty(difficultyLevel);
     enemy.hp = enemy.maxHp;
@@ -1148,6 +1157,41 @@ Unit GameWorld::createScaledEnemy(int id, Point position) const
     enemy.moveCooldownMs = BalanceConfig::enemyMoveCooldownMs;
     enemy.attackCooldownMs = BalanceConfig::enemyAttackCooldownMs;
     return enemy;
+}
+
+Unit GameWorld::createEliteEnemy(int id, Point position) const
+{
+    const int currentDifficulty = m_elapsedMs / BalanceConfig::enemyDifficultyStepMs;
+    Unit elite = createEnemyAtDifficulty(id, position,
+        currentDifficulty + BalanceConfig::eliteDifficultyBonus);
+    elite.kind = UnitKind::EliteEnemy;
+    elite.attackPower = std::max(1, elite.attackPower / BalanceConfig::eliteAttackDivisor);
+    elite.moveCooldownMs *= BalanceConfig::eliteMoveCooldownMultiplier;
+    return elite;
+}
+
+void GameWorld::spawnEliteWave(Point bossCenter)
+{
+    const int targetCount = BalanceConfig::spawnWaveSize(m_elapsedMs);
+    int spawned = 0;
+    const int maximumRadius = std::max(m_map.width(), m_map.height());
+    for (int radius = 3; radius < maximumRadius && spawned < targetCount; ++radius) {
+        for (int dy = -radius; dy <= radius && spawned < targetCount; ++dy) {
+            for (int dx = -radius; dx <= radius && spawned < targetCount; ++dx) {
+                if (std::max(std::abs(dx), std::abs(dy)) != radius) continue;
+                const Point candidate{bossCenter.x + dx, bossCenter.y + dy};
+                if (candidate.x < 0 || candidate.y < 0
+                        || candidate.x >= m_map.width() || candidate.y >= m_map.height()
+                        || isOccupied(candidate)) {
+                    continue;
+                }
+                m_map.setTile(candidate, TileType::Floor);
+                m_enemies.push_back(createEliteEnemy(m_nextUnitId++, candidate));
+                ++spawned;
+            }
+        }
+    }
+    rebuildOccupancy();
 }
 
 void GameWorld::awardExperience(int amount)

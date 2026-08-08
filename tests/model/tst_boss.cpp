@@ -22,12 +22,24 @@ private slots:
         GameWorld world(80, 80, 42u);
         advanceTo(world, 50);
         QCOMPARE(world.bosses().size(), std::size_t(1));
-        QCOMPARE(world.bosses().front().maxHp, 1000);
+        QCOMPARE(world.bosses().front().maxHp, 10000);
+        const auto firstElite = std::find_if(world.enemies().begin(), world.enemies().end(), [](const Unit &unit) {
+            return unit.kind == UnitKind::EliteEnemy;
+        });
+        QVERIFY(firstElite != world.enemies().end());
+        QCOMPARE(std::count_if(world.enemies().begin(), world.enemies().end(), [](const Unit &unit) {
+            return unit.kind == UnitKind::EliteEnemy;
+        }), BalanceConfig::spawnWaveSize(0));
+        QCOMPARE(firstElite->level, 11);
+        QCOMPARE(firstElite->maxHp, BalanceConfig::enemyHpAtDifficulty(10));
+        QCOMPARE(firstElite->attackPower, BalanceConfig::enemyAttackAtDifficulty(10) / 3);
+        QCOMPARE(firstElite->moveCooldownMs, BalanceConfig::enemyMoveCooldownMs * 3);
+        QCOMPARE(firstElite->attackCooldownMs, BalanceConfig::enemyAttackCooldownMs);
         world.evaluateLevelMilestonesForTesting();
         QCOMPARE(world.bosses().size(), std::size_t(1));
         advanceTo(world, 100);
         QCOMPARE(world.bosses().size(), std::size_t(2));
-        QCOMPARE(world.bosses().back().maxHp, 3000);
+        QCOMPARE(world.bosses().back().maxHp, 50000);
     }
 
     void bossOccupiesNineCellsAndCrushesStone()

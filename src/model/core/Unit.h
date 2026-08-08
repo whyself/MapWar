@@ -3,7 +3,7 @@
 #include "Point.h"
 
 enum class Faction { Player, Hostile };
-enum class UnitKind { Player, NormalEnemy, Ally, Boss };
+enum class UnitKind { Player, NormalEnemy, EliteEnemy, Ally, Boss };
 enum class UnitType { Player, Enemy };
 
 enum class AttackState

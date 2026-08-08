@@ -62,6 +62,11 @@ constexpr int bossCrossWindupMs = 750;
 constexpr int bossCrossArmLength = 6;
 constexpr int bossCrossThickness = 3;
 constexpr int bossCrossDamage = 150;
+constexpr int level50BossHp = 10000;
+constexpr int level100BossHp = 50000;
+constexpr int eliteDifficultyBonus = 10;
+constexpr int eliteMoveCooldownMultiplier = 3;
+constexpr int eliteAttackDivisor = 3;
 
 inline int interpolateCooldown(int level, int initialValue, int minimumValue)
 {
@@ -73,7 +78,7 @@ inline int playerAttackCooldownMs(int level) { return interpolateCooldown(level,
 inline int playerMoveCooldownMs(int level) { return interpolateCooldown(level, playerInitialMoveCooldownMs, playerMinimumMoveCooldownMs); }
 inline int enemyHpAtDifficulty(int difficulty) { return enemyInitialHp + 4 * difficulty + difficulty * difficulty / 3; }
 inline int enemyAttackAtDifficulty(int difficulty) { return enemyInitialAttack + difficulty + difficulty * difficulty / 20; }
-inline int enemyExperienceAtDifficulty(int difficulty) { return enemyInitialExperience + difficulty + difficulty * difficulty / 12; }
+inline int enemyExperienceAtDifficulty(int difficulty) { return enemyInitialExperience + difficulty + difficulty * difficulty / 10; }
 inline int targetEnemyCount(int elapsedMs) { return std::min(maximumEnemyCount, initialEnemyCount + 3 * (elapsedMs / 15000)); }
 inline int spawnWaveSize(int elapsedMs) { return std::min(10, 5 + elapsedMs / 90000); }
 inline int experienceRequiredForLevel(int level) { return level >= maxPlayerLevel ? 0 : 20 + (level - 1) * 8; }

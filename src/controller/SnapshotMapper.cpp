@@ -81,6 +81,7 @@ QVariantList SnapshotMapper::visibleUnits(const GameWorld &world, int cameraX, i
         unit[QStringLiteral("level")] = enemy.level;
         unit[QStringLiteral("poisonDps")] = enemy.poisonDps;
         unit[QStringLiteral("poisonRemainingMs")] = enemy.poisonRemainingMs;
+        unit[QStringLiteral("elite")] = enemy.kind == UnitKind::EliteEnemy;
         units.append(unit);
     }
     const auto appendUnit = [&](const Unit &source, const QString &type, const QString &faction) {

@@ -114,6 +114,7 @@ Item {
                 const horizontalLean = Math.abs(leanX) > Math.abs(leanY)
                 const stretch = attack ? Math.sin(attackProgress * Math.PI) * 4 : 0
                 const poisoned = unit.type === "enemy" && unit.poisonRemainingMs > 0
+                const elite = unit.type === "enemy" && unit.elite
                 const poisonPulse = poisoned ? (0.45 + 0.35 * Math.sin(Date.now() / 90)) : 0
                 const inset = hit ? 2 : 4
                 const width = scene.tileSize * footprint - inset * 2 + (horizontalLean ? stretch : -stretch * 0.5)
@@ -128,7 +129,8 @@ Item {
 
                 ctx.fillStyle = poisoned ? "#8e44ad"
                     : (hit ? "#f4f0df" : (unit.type === "player" ? "#2f80ed"
-                       : (unit.type === "ally" ? "#32b9c7" : (unit.type === "boss" ? "#7d2235" : "#d64545"))))
+                       : (unit.type === "ally" ? "#32b9c7" : (unit.type === "boss" ? "#7d2235"
+                          : (elite ? "#d9822b" : "#d64545")))))
                 ctx.fillRect(unitX + inset, unitY + inset, width, height)
 
                 if (thorn) {
@@ -145,7 +147,7 @@ Item {
                     ctx.fillRect(unitX + 2, unitY - 7, (scene.tileSize * footprint - 4) * hpRatio, 4)
                     ctx.fillStyle = "#ffffff"
                     ctx.font = "11px sans-serif"
-                    ctx.fillText("Lv." + unit.level, unitX + 3, unitY - 10)
+                    ctx.fillText((elite ? "精英 Lv." : "Lv.") + unit.level, unitX + 3, unitY - 10)
                     if (poisoned) {
                         ctx.fillStyle = "#d7a4ff"
                         ctx.fillText("毒 " + unit.poisonDps + "/秒", unitX + 4,

@@ -139,7 +139,10 @@ private:
     void updateEnemySpawning(int deltaMs);
     bool spawnScaledEnemy();
     void spawnEnemyWave();
+    Unit createEnemyAtDifficulty(int id, Point position, int difficultyLevel) const;
     Unit createScaledEnemy(int id, Point position) const;
+    Unit createEliteEnemy(int id, Point position) const;
+    void spawnEliteWave(Point bossCenter);
     void awardExperience(int amount);
     void applyLevelUp();
     void createSkillUpgradeChoices();
