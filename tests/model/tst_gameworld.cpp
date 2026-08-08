@@ -32,8 +32,8 @@ private slots:
     void normalEnemyGrowthIsNonlinearWithoutSpeedGrowth()
     {
         QCOMPARE(BalanceConfig::enemyHpAtDifficulty(0), 30);
-        QCOMPARE(BalanceConfig::enemyHpAtDifficulty(5), 70);
-        QCOMPARE(BalanceConfig::enemyHpAtDifficulty(20), 490);
+        QCOMPARE(BalanceConfig::enemyHpAtDifficulty(5), 58);
+        QCOMPARE(BalanceConfig::enemyHpAtDifficulty(20), 243);
         QVERIFY(BalanceConfig::enemyHpAtDifficulty(20) - BalanceConfig::enemyHpAtDifficulty(15)
                 > BalanceConfig::enemyHpAtDifficulty(5) - BalanceConfig::enemyHpAtDifficulty(0));
 
@@ -42,9 +42,9 @@ private slots:
         const int id = world.addEnemy({5, 5});
         const Unit &enemy = world.enemyByIdForTesting(id);
         QCOMPARE(enemy.level, 11);
-        QCOMPARE(enemy.maxHp, 160);
-        QCOMPARE(enemy.attackPower, 35);
-        QCOMPARE(enemy.experienceReward, 50);
+        QCOMPARE(enemy.maxHp, 103);
+        QCOMPARE(enemy.attackPower, 20);
+        QCOMPARE(enemy.experienceReward, 25);
         QCOMPARE(enemy.moveCooldownMs, 750);
         QCOMPARE(enemy.attackCooldownMs, 900);
     }
