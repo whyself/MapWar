@@ -7,5 +7,5 @@
 class BossSystem
 {
 public:
-    static std::vector<Point> crossCells(Point center);
+    static std::vector<Point> attackAreaCells(Point center);
 };

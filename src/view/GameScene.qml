@@ -15,7 +15,7 @@ Item {
     required property var explosionEffects
     required property var thornsEffects
     required property var thornsBursts
-    required property var crossWarnings
+    required property var bossAttackWarnings
     required property real renderCameraX
     required property real renderCameraY
 
@@ -63,8 +63,8 @@ Item {
                 ctx.strokeRect(x, y, scene.tileSize, scene.tileSize)
             }
 
-            for (let w = 0; w < scene.crossWarnings.length; ++w) {
-                const warning = scene.crossWarnings[w]
+            for (let w = 0; w < scene.bossAttackWarnings.length; ++w) {
+                const warning = scene.bossAttackWarnings[w]
                 const x = (warning.worldX - viewStartX) * scene.tileSize
                 const y = (warning.worldY - viewStartY) * scene.tileSize
                 ctx.fillStyle = "rgba(255, 55, 45, 0.38)"

@@ -39,7 +39,7 @@ struct DeathEvent
     Point position;
 };
 
-struct CrossTelegraph
+struct BossAttackTelegraph
 {
     int bossId = 0;
     std::vector<Point> cells;
@@ -68,7 +68,7 @@ public:
     const std::vector<Unit> &enemies() const;
     const std::vector<Unit> &allies() const;
     const std::vector<Unit> &bosses() const;
-    const std::vector<CrossTelegraph> &crossTelegraphs() const;
+    const std::vector<BossAttackTelegraph> &bossAttackTelegraphs() const;
     std::vector<Point> occupiedCells(const Unit &unit) const;
     int tokens() const;
     void addTokensForTesting(int tokens);
@@ -107,7 +107,7 @@ public:
     int addBossForTesting(Point position, int maxHp);
     Unit &bossByIdForTesting(int id);
     bool moveBossForTesting(int id, Direction direction);
-    void startBossCrossForTesting(int id);
+    void startBossAreaForTesting(int id);
     void startBossContactForTesting(int id, int targetId);
     void stepBossAiForTesting(int id);
     void damageBossForTesting(int id, int sourceId, int damage);
@@ -162,8 +162,8 @@ private:
     void spawnBossForReachedLevel();
     bool spawnBoss(int maxHp);
     bool moveBoss(Unit &boss, Direction direction);
-    void startBossCross(Unit &boss);
-    void applyBossCross(Unit &boss);
+    void startBossAreaAttack(Unit &boss);
+    void applyBossAreaAttack(Unit &boss);
     static void reduceCooldowns(Unit &unit, int deltaMs);
 
     TileMap m_map;
@@ -171,7 +171,7 @@ private:
     std::vector<Unit> m_enemies;
     std::vector<Unit> m_allies;
     std::vector<Unit> m_bosses;
-    std::vector<CrossTelegraph> m_crossTelegraphs;
+    std::vector<BossAttackTelegraph> m_bossAttackTelegraphs;
     std::vector<Point> m_pendingEliteWaveCenters;
     bool m_level50BossSpawned = false;
     bool m_level100BossSpawned = false;

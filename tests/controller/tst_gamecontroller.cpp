@@ -24,8 +24,8 @@ private slots:
     void controllerExposesPlayerHudValues()
     {
         GameController controller(0xC0FFEEu);
-        QCOMPARE(controller.playerHp(), 200);
-        QCOMPARE(controller.playerMaxHp(), 200);
+        QCOMPARE(controller.playerHp(), 300);
+        QCOMPARE(controller.playerMaxHp(), 300);
         QCOMPARE(controller.playerTokens(), 0);
     }
 
@@ -142,9 +142,9 @@ private slots:
         GameWorld world(30, 30);
         world.evolveForTesting(EvolutionId::PiercingLance);
         const int id = world.addBossForTesting({10, 10}, 1000);
-        world.startBossCrossForTesting(id);
+        world.startBossAreaForTesting(id);
         QCOMPARE(SnapshotMapper::skillStatus(world).value("dashName").toString(), QString("贯穿之枪"));
-        QVERIFY(!SnapshotMapper::crossTelegraphs(world).isEmpty());
+        QVERIFY(!SnapshotMapper::bossAttackTelegraphs(world).isEmpty());
     }
 };
 

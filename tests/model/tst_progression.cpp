@@ -30,6 +30,14 @@ private slots:
         QCOMPARE(BalanceConfig::playerMoveCooldownMs(100), 120);
     }
 
+    void playerExperienceRequirementsGrowMoreSlowly()
+    {
+        QCOMPARE(BalanceConfig::experienceRequiredForLevel(1), 20);
+        QCOMPARE(BalanceConfig::experienceRequiredForLevel(5), 44);
+        QCOMPARE(BalanceConfig::experienceRequiredForLevel(50), 314);
+        QCOMPARE(BalanceConfig::experienceRequiredForLevel(100), 0);
+    }
+
     void playerStopsAtLevelOneHundredWithoutHealingOnLevelUp()
     {
         GameWorld world(20, 20);

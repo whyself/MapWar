@@ -71,39 +71,50 @@ private slots:
     void bossOccupiesNineCellsAndCrushesStone()
     {
         GameWorld world(30, 30);
+        for (int y = 9; y <= 11; ++y)
+            for (int x = 9; x <= 11; ++x)
+                world.map().setTile({x, y}, TileType::Stone);
         const int id = world.addBossForTesting({10, 10}, 1000);
         QCOMPARE(world.occupiedCells(world.bossByIdForTesting(id)).size(), std::size_t(9));
+        for (int y = 9; y <= 11; ++y)
+            for (int x = 9; x <= 11; ++x)
+                QCOMPARE(world.map().tileAt({x, y}), TileType::Floor);
         for (int y = 9; y <= 11; ++y) world.map().setTile({12, y}, TileType::Stone);
         QVERIFY(world.moveBossForTesting(id, Direction::Right));
         for (int y = 9; y <= 11; ++y) QCOMPARE(world.map().tileAt({12, y}), TileType::Floor);
     }
 
-    void crossHasThreeWideSixLongArms()
+    void bossAreaIsAnEightTileGridCircle()
     {
-        const auto cells = BossSystem::crossCells({10, 10});
-        QVERIFY(std::find(cells.begin(), cells.end(), Point{10, 4}) != cells.end());
-        QVERIFY(std::find(cells.begin(), cells.end(), Point{9, 4}) != cells.end());
-        QVERIFY(std::find(cells.begin(), cells.end(), Point{16, 11}) != cells.end());
-        QVERIFY(std::find(cells.begin(), cells.end(), Point{7, 7}) == cells.end());
+        const auto cells = BossSystem::attackAreaCells({10, 10});
+        QVERIFY(std::find(cells.begin(), cells.end(), Point{18, 10}) != cells.end());
+        QVERIFY(std::find(cells.begin(), cells.end(), Point{15, 15}) != cells.end());
+        QVERIFY(std::find(cells.begin(), cells.end(), Point{16, 16}) == cells.end());
+        QVERIFY(cells.size() > std::size_t(150));
     }
 
-    void crossAndContactRespectWindups()
+    void areaAndContactUseStrongerFasterAttacks()
     {
         GameWorld world(30, 30);
-        world.player().maxHp = world.player().hp = 500;
+        QCOMPARE(BalanceConfig::eliteWaveSize, 20);
+        QCOMPARE(BalanceConfig::bossAttackPower, 300);
+        QCOMPARE(BalanceConfig::bossContactCooldownMs, 1200);
+        QCOMPARE(BalanceConfig::bossAreaDamage, 400);
+        QCOMPARE(BalanceConfig::bossAreaCooldownMs, 3500);
+        world.player().maxHp = world.player().hp = 1000;
         world.setPlayerPosition({10, 4});
         const int id = world.addBossForTesting({10, 10}, 1000);
-        world.startBossCrossForTesting(id);
-        world.tick(749);
-        QCOMPARE(world.player().hp, 500);
+        world.startBossAreaForTesting(id);
+        world.tick(599);
+        QCOMPARE(world.player().hp, 1000);
         world.tick(1);
-        QCOMPARE(world.player().hp, 350);
+        QCOMPARE(world.player().hp, 600);
         QCOMPARE(world.player().poisonDps, 0);
         world.startBossContactForTesting(id, world.player().id);
-        world.tick(499);
-        QCOMPARE(world.player().hp, 350);
+        world.tick(349);
+        QCOMPARE(world.player().hp, 600);
         world.tick(1);
-        QCOMPARE(world.player().hp, 250);
+        QCOMPARE(world.player().hp, 300);
     }
 
     void playerSkillsDamageBossAndAddScore()
@@ -135,7 +146,7 @@ private slots:
         QCOMPARE(dash.score(), std::int64_t(20));
     }
 
-    void piercingLanceDamagesButCannotPassBoss()
+    void piercingLancePassesBossAndDamagesOnlyOnce()
     {
         GameWorld world(30, 5);
         world.setPlayerPosition({2, 2});
@@ -145,36 +156,36 @@ private slots:
         world.addBossForTesting({10, 2}, 10000);
 
         QVERIFY(world.tryPlayerDash(Direction::Right));
-        QCOMPARE(world.player().position, Point({8, 2}));
+        QCOMPARE(world.player().position, Point({12, 2}));
         QCOMPARE(world.bosses().front().hp, 9950);
         QCOMPARE(world.score(), std::int64_t(50));
     }
 
-    void bossCrossDealsOneTimeDamageWithoutPoison()
+    void bossAreaDealsOneTimeDamageWithoutPoison()
     {
         GameWorld playerWorld(30, 30);
-        playerWorld.player().maxHp = playerWorld.player().hp = 500;
+        playerWorld.player().maxHp = playerWorld.player().hp = 1000;
         playerWorld.setPlayerPosition({10, 4});
         const int playerBoss = playerWorld.addBossForTesting({10, 10}, 1000);
-        playerWorld.startBossCrossForTesting(playerBoss);
-        playerWorld.tick(750);
-        QCOMPARE(playerWorld.player().hp, 350);
+        playerWorld.startBossAreaForTesting(playerBoss);
+        playerWorld.tick(600);
+        QCOMPARE(playerWorld.player().hp, 600);
         QCOMPARE(playerWorld.player().poisonDps, 0);
         playerWorld.tick(1000);
-        QCOMPARE(playerWorld.player().hp, 350);
+        QCOMPARE(playerWorld.player().hp, 600);
 
         GameWorld allyWorld(30, 30);
         allyWorld.setPlayerPosition({2, 2});
         const int allyId = allyWorld.addAllyForTesting({10, 4});
         Unit &ally = allyWorld.allyByIdForTesting(allyId);
-        ally.maxHp = ally.hp = 500;
+        ally.maxHp = ally.hp = 1000;
         const int allyBoss = allyWorld.addBossForTesting({10, 10}, 1000);
-        allyWorld.startBossCrossForTesting(allyBoss);
-        allyWorld.tick(750);
-        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 350);
+        allyWorld.startBossAreaForTesting(allyBoss);
+        allyWorld.tick(600);
+        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 600);
         QCOMPARE(allyWorld.allyByIdForTesting(allyId).poisonDps, 0);
         allyWorld.tick(1000);
-        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 350);
+        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 600);
     }
 };
 

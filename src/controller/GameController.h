@@ -55,7 +55,7 @@ public:
     Q_INVOKABLE bool skipSkillUpgrade();
     Q_INVOKABLE QVariantMap skillStatus() const;
     Q_INVOKABLE QVariantMap activeBoss() const;
-    Q_INVOKABLE QVariantList crossTelegraphs() const;
+    Q_INVOKABLE QVariantList bossAttackTelegraphs() const;
     Q_INVOKABLE bool explosion();
     Q_INVOKABLE bool dashUp();
     Q_INVOKABLE bool dashDown();

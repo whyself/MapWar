@@ -173,9 +173,9 @@ QVariantMap GameController::activeBoss() const
     return SnapshotMapper::activeBoss(m_world);
 }
 
-QVariantList GameController::crossTelegraphs() const
+QVariantList GameController::bossAttackTelegraphs() const
 {
-    return SnapshotMapper::crossTelegraphs(m_world);
+    return SnapshotMapper::bossAttackTelegraphs(m_world);
 }
 
 bool GameController::explosion()

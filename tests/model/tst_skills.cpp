@@ -31,7 +31,7 @@ private slots:
     void ordinaryMilestoneDrawsThreeBaseCards()
     {
         GameWorld world(10, 10, 7u);
-        world.addExperienceForTesting(128);
+        world.addExperienceForTesting(116);
         QCOMPARE(world.playerLevel(), 5);
         QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
         for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(!card.isEvolution);
@@ -98,7 +98,7 @@ private slots:
         QVERIFY(world.pendingSkillOptions().front().isEvolution);
     }
 
-    void lifestealUnlockHealsTwentyPercent()
+    void lifestealUnlockHealsTenPercent()
     {
         GameWorld world(10, 10);
         world.unlockSkillForTesting(CardEffect::UnlockLifesteal);
@@ -107,7 +107,7 @@ private slots:
         world.setPlayerPosition({2, 2});
         world.addEnemy({3, 2});
         QVERIFY(world.tryPlayerAction(Direction::Right));
-        QCOMPARE(world.player().hp, 54);
+        QCOMPARE(world.player().hp, 52);
     }
 
     void retributionBlocksReflectsAndRecharges()
@@ -140,6 +140,15 @@ private slots:
         QCOMPARE(world.score(), std::int64_t(150));
     }
 
+    void poisonUpgradeAddsFiftyDamagePerSecond()
+    {
+        PlayerSkillState state;
+        SkillSystem::apply(state, CardEffect::UnlockPoison);
+        QCOMPARE(state.poisonDps, 50);
+        SkillSystem::apply(state, CardEffect::IncreasePoison);
+        QCOMPARE(state.poisonDps, 100);
+    }
+
     void poisonDamageAlsoLifestealsWithFrameIndependentRemainder()
     {
         GameWorld world(10, 10);
@@ -151,7 +160,7 @@ private slots:
         world.applyPoisonForTesting(id, world.player().id, 50, 3000);
         world.tick(333); world.tick(667); world.tick(1500); world.tick(500);
         QCOMPARE(world.score(), std::int64_t(150));
-        QCOMPARE(world.player().hp, 80);
+        QCOMPARE(world.player().hp, 65);
     }
 
     void reflectedAndAllyDamageAlsoLifesteal()
@@ -164,7 +173,7 @@ private slots:
         Unit &attacker = reflected.enemyByIdForTesting(attackerId);
         attacker.maxHp = attacker.hp = 100;
         reflected.damagePlayerForTesting(attackerId, 20);
-        QCOMPARE(reflected.player().hp, 54);
+        QCOMPARE(reflected.player().hp, 52);
         QCOMPARE(reflected.score(), std::int64_t(20));
 
         GameWorld allied(10, 10);
@@ -176,7 +185,7 @@ private slots:
         enemy.maxHp = enemy.hp = 100;
         for (int i = 0; i < 4; ++i) allied.stepAllyAiForTesting(allyId);
         QCOMPARE(allied.score(), std::int64_t(20));
-        QCOMPARE(allied.player().hp, 54);
+        QCOMPARE(allied.player().hp, 52);
     }
 
     void poisonDamageCanFinishPlayer()
@@ -207,6 +216,30 @@ private slots:
         dash.addEnemy({5, 2});
         QVERIFY(dash.tryPlayerDash(Direction::Right));
         QCOMPARE(dash.enemies().front().hp, 10);
+    }
+
+    void skillMultiplierCleanupPreservesAttackGainedFromLevelUp()
+    {
+        GameWorld explosion(10, 10);
+        explosion.unlockSkillForTesting(CardEffect::UnlockExplosion);
+        explosion.setPlayerPosition({2, 2});
+        explosion.addExperienceForTesting(19);
+        const int explosionEnemy = explosion.addEnemy({3, 2});
+        explosion.enemyByIdForTesting(explosionEnemy).hp = 1;
+        QVERIFY(explosion.tryPlayerExplosion());
+        QCOMPARE(explosion.playerLevel(), 2);
+        QCOMPARE(explosion.player().attackPower, 21);
+
+        GameWorld lance(20, 5);
+        lance.unlockSkillForTesting(CardEffect::UnlockDash);
+        lance.evolveForTesting(EvolutionId::PiercingLance);
+        lance.setPlayerPosition({2, 2});
+        lance.addExperienceForTesting(19);
+        const int lanceEnemy = lance.addEnemy({5, 2});
+        lance.enemyByIdForTesting(lanceEnemy).hp = 1;
+        QVERIFY(lance.tryPlayerDash(Direction::Right));
+        QCOMPARE(lance.playerLevel(), 2);
+        QCOMPARE(lance.player().attackPower, 21);
     }
 
     void piercingLanceExtendsThroughLandingEnemies()

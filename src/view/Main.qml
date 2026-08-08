@@ -34,7 +34,7 @@ ApplicationWindow {
     property var skillCards: []
     property var currentSkillStatus: ({})
     property var currentBoss: ({})
-    property var bossWarnings: []
+    property var bossAttackWarnings: []
     property real renderCameraX: gameController.cameraX
     property real renderCameraY: gameController.cameraY
 
@@ -48,7 +48,7 @@ ApplicationWindow {
         currentSkillStatus = gameController.skillStatus()
         skillCards = gameController.upgradeChoicePending ? gameController.skillUpgradeOptions() : []
         currentBoss = gameController.activeBoss()
-        bossWarnings = gameController.crossTelegraphs()
+        bossAttackWarnings = gameController.bossAttackTelegraphs()
         gameScene.requestPaint()
     }
 
@@ -279,7 +279,7 @@ ApplicationWindow {
             root.skillCards = gameController.upgradeChoicePending
                 ? gameController.skillUpgradeOptions() : []
             root.currentBoss = gameController.activeBoss()
-            root.bossWarnings = gameController.crossTelegraphs()
+            root.bossAttackWarnings = gameController.bossAttackTelegraphs()
             root.updateAnimations(interval)
             gameScene.requestPaint()
         }
@@ -325,7 +325,7 @@ ApplicationWindow {
             explosionEffects: root.explosionEffects
             thornsEffects: root.thornsEffects
             thornsBursts: root.thornsBursts
-            crossWarnings: root.bossWarnings
+            bossAttackWarnings: root.bossAttackWarnings
             renderCameraX: root.renderCameraX
             renderCameraY: root.renderCameraY
             onDirectionPressed: direction => root.moveDirection(direction)

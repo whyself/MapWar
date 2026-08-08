@@ -157,13 +157,13 @@ QVariantList SnapshotMapper::skillCards(const GameWorld &world)
         item[QStringLiteral("isEvolution")] = option.isEvolution;
         item[QStringLiteral("selectable")] = option.selectable;
         switch (option.effect) {
-        case CardEffect::UnlockLifesteal: item["title"] = "解锁吸血"; item["description"] = "吸血率 20%"; break;
+        case CardEffect::UnlockLifesteal: item["title"] = "解锁吸血"; item["description"] = "吸血率 10%"; break;
         case CardEffect::IncreaseLifesteal: item["title"] = "强化吸血"; item["description"] = "吸血率 +5%"; break;
         case CardEffect::UnlockRetribution: item["title"] = "解锁反击"; item["description"] = "免疫一次伤害并反伤 100%"; break;
         case CardEffect::IncreaseRetribution: item["title"] = "强化反击"; item["description"] = "反伤倍率 +50%"; break;
         case CardEffect::ReduceRetributionCooldown: item["title"] = "反击充能"; item["description"] = "冷却 -1秒"; break;
         case CardEffect::UnlockPoison: item["title"] = "解锁毒素"; item["description"] = "50/秒，持续3秒"; break;
-        case CardEffect::IncreasePoison: item["title"] = "强化毒素"; item["description"] = "毒伤 +25/秒"; break;
+        case CardEffect::IncreasePoison: item["title"] = "强化毒素"; item["description"] = "毒伤 +50/秒"; break;
         case CardEffect::UnlockExplosion: item["title"] = "解锁爆炸"; item["description"] = "2倍攻击力"; break;
         case CardEffect::IncreaseExplosionRange: item["title"] = "扩大爆炸"; item["description"] = "范围 +1"; break;
         case CardEffect::ReduceExplosionCooldown: item["title"] = "爆炸充能"; item["description"] = "冷却 -1秒"; break;
@@ -217,10 +217,10 @@ QVariantMap SnapshotMapper::activeBoss(const GameWorld &world)
             {"maxHp", boss.maxHp}, {"worldX", boss.position.x}, {"worldY", boss.position.y}};
 }
 
-QVariantList SnapshotMapper::crossTelegraphs(const GameWorld &world)
+QVariantList SnapshotMapper::bossAttackTelegraphs(const GameWorld &world)
 {
     QVariantList result;
-    for (const CrossTelegraph &telegraph : world.crossTelegraphs()) {
+    for (const BossAttackTelegraph &telegraph : world.bossAttackTelegraphs()) {
         for (Point cell : telegraph.cells) {
             result.append(QVariantMap{{"bossId", telegraph.bossId}, {"worldX", cell.x},
                                       {"worldY", cell.y}, {"remainingMs", telegraph.remainingMs}});

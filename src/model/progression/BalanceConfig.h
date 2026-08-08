@@ -5,7 +5,7 @@
 
 namespace BalanceConfig {
 constexpr int maxPlayerLevel = 100;
-constexpr int playerInitialHp = 200;
+constexpr int playerInitialHp = 300;
 constexpr int playerHpPerLevel = 15;
 constexpr int playerInitialAttack = 20;
 constexpr int playerAttackPerLevel = 1;
@@ -26,7 +26,7 @@ constexpr int maximumEnemyCount = 160;
 constexpr int spawnMinDistance = 7;
 constexpr int spawnMaxDistance = 10;
 
-constexpr int lifestealInitialPercent = 20;
+constexpr int lifestealInitialPercent = 10;
 constexpr int lifestealStepPercent = 5;
 constexpr int retributionInitialCooldownMs = 5000;
 constexpr int retributionMinimumCooldownMs = 2000;
@@ -35,7 +35,7 @@ constexpr int retributionInitialPercent = 100;
 constexpr int retributionPercentStep = 50;
 constexpr int retributionInvulnerabilityMs = 1000;
 constexpr int poisonInitialDps = 50;
-constexpr int poisonDpsStep = 25;
+constexpr int poisonDpsStep = 50;
 constexpr int poisonDurationMs = 3000;
 constexpr int explosionInitialCooldownMs = 5000;
 constexpr int explosionMinimumCooldownMs = 2000;
@@ -54,18 +54,17 @@ constexpr double piercingLanceMultiplier = 5.0;
 
 constexpr int bossSize = 3;
 constexpr int bossMoveCooldownMs = 1200;
-constexpr int bossAttackPower = 100;
-constexpr int bossContactCooldownMs = 2500;
-constexpr int bossContactWindupMs = 500;
-constexpr int bossCrossCooldownMs = 6000;
-constexpr int bossCrossWindupMs = 750;
-constexpr int bossCrossArmLength = 6;
-constexpr int bossCrossThickness = 3;
-constexpr int bossCrossDamage = 150;
+constexpr int bossAttackPower = 300;
+constexpr int bossContactCooldownMs = 1200;
+constexpr int bossContactWindupMs = 350;
+constexpr int bossAreaCooldownMs = 3500;
+constexpr int bossAreaWindupMs = 600;
+constexpr int bossAreaRadius = 8;
+constexpr int bossAreaDamage = 400;
 constexpr int level50BossHp = 10000;
 constexpr int level100BossHp = 50000;
 constexpr int eliteDifficultyBonus = 10;
-constexpr int eliteWaveSize = 10;
+constexpr int eliteWaveSize = 20;
 constexpr int eliteMoveSpeedMultiplier = 3;
 constexpr int eliteAttackMultiplier = 3;
 
@@ -82,5 +81,5 @@ inline int enemyAttackAtDifficulty(int difficulty) { return enemyInitialAttack +
 inline int enemyExperienceAtDifficulty(int difficulty) { return enemyInitialExperience + 3 * difficulty + difficulty * difficulty / 15; }
 inline int targetEnemyCount(int elapsedMs) { return std::min(maximumEnemyCount, initialEnemyCount + 3 * (elapsedMs / 15000)); }
 inline int spawnWaveSize(int elapsedMs) { return std::min(10, 5 + elapsedMs / 90000); }
-inline int experienceRequiredForLevel(int level) { return level >= maxPlayerLevel ? 0 : 20 + (level - 1) * 8; }
+inline int experienceRequiredForLevel(int level) { return level >= maxPlayerLevel ? 0 : 20 + (level - 1) * 6; }
 }
