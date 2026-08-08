@@ -22,6 +22,7 @@ private slots:
         QVERIFY(meta->indexOfMethod("visibleUnits()") >= 0);
         QVERIFY(meta->indexOfMethod("respawn()") >= 0);
         QVERIFY(meta->indexOfMethod("skillStatus()") >= 0);
+        QVERIFY(meta->indexOfMethod("lastRetributionEvent()") >= 0);
     }
 
     void controllerExposesPlayerHudValues()
@@ -114,6 +115,24 @@ private slots:
         QCOMPARE(event.direction, Direction::Right);
     }
 
+    void mapperExposesRetributionOnlyWhenTheBlockTriggers()
+    {
+        GameWorld world(10, 10);
+        world.unlockSkillForTesting(CardEffect::UnlockRetribution);
+        const int attackerId = world.addEnemy({3, 2});
+        QVERIFY(SnapshotMapper::retributionEvent(world).isEmpty());
+
+        world.damagePlayerForTesting(attackerId, 10);
+        const QVariantMap event = SnapshotMapper::retributionEvent(world);
+        QCOMPARE(event.value("sequence").toInt(), 1);
+        QCOMPARE(event.value("attackerId").toInt(), attackerId);
+        QCOMPARE(event.value("playerWorldX").toInt(), world.player().position.x);
+        QCOMPARE(event.value("attackerWorldX").toInt(), 3);
+
+        world.damagePlayerForTesting(attackerId, 10);
+        QCOMPARE(SnapshotMapper::retributionEvent(world).value("sequence").toInt(), 1);
+    }
+
     void controllerExposesProgressionAndSkillStatus()
     {
         GameController controller(0xC0FFEEu);
@@ -126,6 +145,9 @@ private slots:
         const QVariantMap status = controller.skillStatus();
         QVERIFY(status.value("dashCooldownMs").toInt() > 0);
         QVERIFY(status.value("explosionCooldownMs").toInt() > 0);
+        QVERIFY(status.value("retributionCooldownMs").toInt() > 0);
+        QCOMPARE(status.value("retributionCooldownRemainingMs").toInt(), 0);
+        QVERIFY(!status.value("retributionReady").toBool());
     }
 
     void controllerPublishesScoreAndBossSnapshots()

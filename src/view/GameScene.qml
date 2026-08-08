@@ -15,11 +15,20 @@ Item {
     required property var explosionEffects
     required property var thornsEffects
     required property var thornsBursts
+    required property var retributionFlashes
     required property var bossAttackWarnings
     required property real renderCameraX
     required property real renderCameraY
 
-    signal directionPressed(string direction)
+    signal moveRequested(string direction)
+    signal dashRequested(string direction)
+
+    property bool dashModifierHeld: false
+    property string heldDirection: ""
+    property bool upHeld: false
+    property bool downHeld: false
+    property bool leftHeld: false
+    property bool rightHeld: false
 
     focus: true
 
@@ -27,18 +36,71 @@ Item {
         canvas.requestPaint()
     }
 
+    function directionForKey(key) {
+        if (key === Qt.Key_Up || key === Qt.Key_W) return "up"
+        if (key === Qt.Key_Down || key === Qt.Key_S) return "down"
+        if (key === Qt.Key_Left || key === Qt.Key_A) return "left"
+        if (key === Qt.Key_Right || key === Qt.Key_D) return "right"
+        return ""
+    }
+
+    function setDirectionHeld(direction, held) {
+        if (direction === "up") upHeld = held
+        else if (direction === "down") downHeld = held
+        else if (direction === "left") leftHeld = held
+        else if (direction === "right") rightHeld = held
+    }
+
+    function remainingHeldDirection() {
+        if (upHeld) return "up"
+        if (downHeld) return "down"
+        if (leftHeld) return "left"
+        if (rightHeld) return "right"
+        return ""
+    }
+
+    function resetInputState() {
+        dashModifierHeld = false
+        heldDirection = ""
+        upHeld = false
+        downHeld = false
+        leftHeld = false
+        rightHeld = false
+    }
+
+    onActiveFocusChanged: {
+        if (!activeFocus) resetInputState()
+    }
+
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Up || event.key === Qt.Key_W) {
-            directionPressed("up")
+        if (event.key === Qt.Key_Space) {
+            dashModifierHeld = true
+            if (!event.isAutoRepeat && heldDirection !== "") dashRequested(heldDirection)
             event.accepted = true
-        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_S) {
-            directionPressed("down")
+            return
+        }
+        const direction = directionForKey(event.key)
+        if (direction === "") return
+        setDirectionHeld(direction, true)
+        heldDirection = direction
+        if (dashModifierHeld) {
+            if (!event.isAutoRepeat) dashRequested(direction)
+        } else {
+            moveRequested(direction)
+        }
+        event.accepted = true
+    }
+
+    Keys.onReleased: event => {
+        if (event.key === Qt.Key_Space) {
+            dashModifierHeld = false
             event.accepted = true
-        } else if (event.key === Qt.Key_Left || event.key === Qt.Key_A) {
-            directionPressed("left")
-            event.accepted = true
-        } else if (event.key === Qt.Key_Right || event.key === Qt.Key_D) {
-            directionPressed("right")
+            return
+        }
+        const direction = directionForKey(event.key)
+        if (direction !== "") {
+            setDirectionHeld(direction, false)
+            if (heldDirection === direction) heldDirection = remainingHeldDirection()
             event.accepted = true
         }
     }
@@ -193,6 +255,28 @@ Item {
                 ctx.beginPath()
                 ctx.moveTo(x1, y1)
                 ctx.lineTo(x2, y2)
+                ctx.stroke()
+                ctx.globalAlpha = 1
+            }
+
+            for (let r = 0; r < scene.retributionFlashes.length; ++r) {
+                const flash = scene.retributionFlashes[r]
+                const duration = flash.duration || 180
+                const alpha = Math.max(0, flash.ttl / duration)
+                const progress = 1 - alpha
+                const centerX = (flash.worldX + 0.5 - viewStartX) * scene.tileSize
+                const centerY = (flash.worldY + 0.5 - viewStartY) * scene.tileSize
+                const radius = scene.tileSize * (0.56 + progress * 0.55)
+                ctx.globalAlpha = alpha * 0.58
+                ctx.fillStyle = "#ffffff"
+                ctx.beginPath()
+                ctx.arc(centerX, centerY, radius * 0.72, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.globalAlpha = alpha
+                ctx.strokeStyle = "#ffffff"
+                ctx.lineWidth = 5 - progress * 2
+                ctx.beginPath()
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
                 ctx.stroke()
                 ctx.globalAlpha = 1
             }

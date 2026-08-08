@@ -39,6 +39,14 @@ struct DeathEvent
     Point position;
 };
 
+struct RetributionEvent
+{
+    int sequence = 0;
+    int attackerId = 0;
+    Point playerPosition;
+    Point attackerPosition;
+};
+
 struct BossAttackTelegraph
 {
     int bossId = 0;
@@ -133,12 +141,14 @@ public:
     std::optional<CombatEvent> lastCombatEvent() const;
     std::optional<DashEvent> lastDashEvent() const;
     std::optional<DeathEvent> lastDeathEvent() const;
+    std::optional<RetributionEvent> lastRetributionEvent() const;
 
 private:
     void rebuildOccupancy();
     void recordCombatEvent(const Unit &attacker, const Unit &target, Direction direction);
     void recordDashEvent(Point start, Point end, Direction direction, bool hitEnemy);
     void recordDeathEvent(const Unit &unit);
+    void recordRetributionEvent(const Unit &attacker);
     void markPlayerDead();
     void updateEnemySpawning(int deltaMs);
     bool spawnScaledEnemy();
@@ -185,6 +195,7 @@ private:
     int m_nextCombatEventSequence = 1;
     int m_nextDashEventSequence = 1;
     int m_nextDeathEventSequence = 1;
+    int m_nextRetributionEventSequence = 1;
     int m_dashCooldownMs = 1200;
     int m_dashCooldownRemainingMs = 0;
     int m_dashDistance = 5;
@@ -217,5 +228,6 @@ private:
     std::optional<CombatEvent> m_lastCombatEvent;
     std::optional<DashEvent> m_lastDashEvent;
     std::optional<DeathEvent> m_lastDeathEvent;
+    std::optional<RetributionEvent> m_lastRetributionEvent;
     std::map<std::pair<int, int>, int> m_occupancy;
 };

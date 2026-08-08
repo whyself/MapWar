@@ -133,6 +133,11 @@ QVariantMap GameController::lastDeathEvent() const
     return SnapshotMapper::deathEvent(m_world);
 }
 
+QVariantMap GameController::lastRetributionEvent() const
+{
+    return SnapshotMapper::retributionEvent(m_world);
+}
+
 int GameController::upgradeCost(const QString &type) const
 {
     return m_world.upgradeCost(upgradeTypeFromString(type));

@@ -148,6 +148,22 @@ QVariantMap SnapshotMapper::deathEvent(const GameWorld &world)
     return event;
 }
 
+QVariantMap SnapshotMapper::retributionEvent(const GameWorld &world)
+{
+    QVariantMap event;
+    const auto retributionEvent = world.lastRetributionEvent();
+    if (!retributionEvent.has_value()) {
+        return event;
+    }
+    event[QStringLiteral("sequence")] = retributionEvent->sequence;
+    event[QStringLiteral("attackerId")] = retributionEvent->attackerId;
+    event[QStringLiteral("playerWorldX")] = retributionEvent->playerPosition.x;
+    event[QStringLiteral("playerWorldY")] = retributionEvent->playerPosition.y;
+    event[QStringLiteral("attackerWorldX")] = retributionEvent->attackerPosition.x;
+    event[QStringLiteral("attackerWorldY")] = retributionEvent->attackerPosition.y;
+    return event;
+}
+
 QVariantList SnapshotMapper::skillCards(const GameWorld &world)
 {
     QVariantList options;
@@ -162,8 +178,8 @@ QVariantList SnapshotMapper::skillCards(const GameWorld &world)
         case CardEffect::UnlockRetribution: item["title"] = "解锁反击"; item["description"] = "免疫一次伤害并反伤 100%"; break;
         case CardEffect::IncreaseRetribution: item["title"] = "强化反击"; item["description"] = "反伤倍率 +50%"; break;
         case CardEffect::ReduceRetributionCooldown: item["title"] = "反击充能"; item["description"] = "冷却 -1秒"; break;
-        case CardEffect::UnlockPoison: item["title"] = "解锁毒素"; item["description"] = "50/秒，持续3秒"; break;
-        case CardEffect::IncreasePoison: item["title"] = "强化毒素"; item["description"] = "毒伤 +50/秒"; break;
+        case CardEffect::UnlockPoison: item["title"] = "解锁毒素"; item["description"] = "25/秒，持续5秒"; break;
+        case CardEffect::IncreasePoison: item["title"] = "强化毒素"; item["description"] = "毒伤 +25/秒"; break;
         case CardEffect::UnlockExplosion: item["title"] = "解锁爆炸"; item["description"] = "2倍攻击力"; break;
         case CardEffect::IncreaseExplosionRange: item["title"] = "扩大爆炸"; item["description"] = "范围 +1"; break;
         case CardEffect::ReduceExplosionCooldown: item["title"] = "爆炸充能"; item["description"] = "冷却 -1秒"; break;
@@ -200,6 +216,9 @@ QVariantMap SnapshotMapper::skillStatus(const GameWorld &world)
     status[QStringLiteral("advancedExplosion")] = world.hasAdvancedExplosion();
     status[QStringLiteral("lifestealUnlocked")] = world.skills().lifestealUnlocked;
     status[QStringLiteral("retributionUnlocked")] = world.skills().retributionUnlocked;
+    status[QStringLiteral("retributionCooldownMs")] = world.skills().retributionCooldownMs;
+    status[QStringLiteral("retributionCooldownRemainingMs")] = world.skills().retributionCooldownRemainingMs;
+    status[QStringLiteral("retributionReady")] = world.skills().retributionReady;
     status[QStringLiteral("poisonUnlocked")] = world.skills().poisonUnlocked;
     status[QStringLiteral("explosionUnlocked")] = world.skills().explosionUnlocked;
     status[QStringLiteral("dashUnlocked")] = world.skills().dashUnlocked;

@@ -50,6 +50,7 @@ public:
     Q_INVOKABLE QVariantMap lastCombatEvent() const;
     Q_INVOKABLE QVariantMap lastDashEvent() const;
     Q_INVOKABLE QVariantMap lastDeathEvent() const;
+    Q_INVOKABLE QVariantMap lastRetributionEvent() const;
     Q_INVOKABLE int upgradeCost(const QString &type) const;
     Q_INVOKABLE int upgradeLevel(const QString &type) const;
     Q_INVOKABLE bool upgrade(const QString &type);

@@ -748,6 +748,11 @@ std::optional<DeathEvent> GameWorld::lastDeathEvent() const
     return m_lastDeathEvent;
 }
 
+std::optional<RetributionEvent> GameWorld::lastRetributionEvent() const
+{
+    return m_lastRetributionEvent;
+}
+
 void GameWorld::rebuildOccupancy()
 {
     m_occupancy.clear();
@@ -1046,6 +1051,16 @@ void GameWorld::recordDeathEvent(const Unit &unit)
     };
 }
 
+void GameWorld::recordRetributionEvent(const Unit &attacker)
+{
+    m_lastRetributionEvent = RetributionEvent{
+        m_nextRetributionEventSequence++,
+        attacker.id,
+        m_player.position,
+        attacker.position,
+    };
+}
+
 void GameWorld::markPlayerDead()
 {
     if (m_playerDead) return;
@@ -1126,11 +1141,12 @@ bool GameWorld::damageBoss(Unit &attacker, Unit &boss, Direction direction)
 
 int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
 {
-    if (m_playerDead) return 0;
+    if (m_playerDead || attemptedDamage <= 0) return 0;
     if (m_player.invulnerabilityRemainingMs > 0) {
         return 0;
     }
     if (m_skills.retributionUnlocked && m_skills.retributionReady) {
+        recordRetributionEvent(attacker);
         const int reflected = attemptedDamage * m_skills.retributionPercent / 100;
         const int previousHp = attacker.hp;
         attacker.hp = std::max(0, attacker.hp - reflected);

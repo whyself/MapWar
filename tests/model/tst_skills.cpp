@@ -115,17 +115,35 @@ private slots:
         GameWorld world(10, 10);
         world.unlockSkillForTesting(CardEffect::UnlockRetribution);
         const int id = world.addEnemy({3, 2});
+        QVERIFY(!world.lastRetributionEvent().has_value());
         world.damagePlayerForTesting(id, 10);
         QCOMPARE(world.player().hp, world.player().maxHp);
         QCOMPARE(world.enemyByIdForTesting(id).hp, 20);
+        QVERIFY(world.lastRetributionEvent().has_value());
+        QCOMPARE(world.lastRetributionEvent()->sequence, 1);
+        QCOMPARE(world.lastRetributionEvent()->attackerId, id);
         QVERIFY(!world.skills().retributionReady);
         world.damagePlayerForTesting(id, 10);
         QCOMPARE(world.player().hp, world.player().maxHp);
+        QCOMPARE(world.lastRetributionEvent()->sequence, 1);
         world.tick(1000);
         world.damagePlayerForTesting(id, 10);
         QCOMPARE(world.player().hp, world.player().maxHp - 10);
+        QCOMPARE(world.lastRetributionEvent()->sequence, 1);
         world.tick(4000);
         QVERIFY(world.skills().retributionReady);
+    }
+
+    void zeroDamageDoesNotConsumeRetributionOrCreateFeedback()
+    {
+        GameWorld world(10, 10);
+        world.unlockSkillForTesting(CardEffect::UnlockRetribution);
+        const int id = world.addEnemy({3, 2});
+
+        world.damagePlayerForTesting(id, 0);
+
+        QVERIFY(world.skills().retributionReady);
+        QVERIFY(!world.lastRetributionEvent().has_value());
     }
 
     void poisonDealsExactAccumulatedDamage()
@@ -140,13 +158,14 @@ private slots:
         QCOMPARE(world.score(), std::int64_t(150));
     }
 
-    void poisonUpgradeAddsFiftyDamagePerSecond()
+    void poisonStartsAtTwentyFiveAndAddsTwentyFiveDamagePerSecond()
     {
         PlayerSkillState state;
         SkillSystem::apply(state, CardEffect::UnlockPoison);
-        QCOMPARE(state.poisonDps, 50);
+        QCOMPARE(state.poisonDps, 25);
         SkillSystem::apply(state, CardEffect::IncreasePoison);
-        QCOMPARE(state.poisonDps, 100);
+        QCOMPARE(state.poisonDps, 50);
+        QCOMPARE(BalanceConfig::poisonDurationMs, 5000);
     }
 
     void poisonDamageAlsoLifestealsWithFrameIndependentRemainder()

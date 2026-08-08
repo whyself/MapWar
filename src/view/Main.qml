@@ -22,6 +22,7 @@ ApplicationWindow {
     property int lastCombatSequence: 0
     property int lastDashSequence: 0
     property int lastDeathSequence: 0
+    property int lastRetributionSequence: 0
     readonly property int dashAnimationDurationMs: 250
     property double dashInputLockedUntilMs: 0
     property string facingDirection: "right"
@@ -33,12 +34,17 @@ ApplicationWindow {
     property var explosionEffects: []
     property var thornsEffects: ({})
     property var thornsBursts: []
+    property var retributionFlashes: []
     property var skillCards: []
     property var currentSkillStatus: ({})
     property var currentBoss: ({})
     property var bossAttackWarnings: []
     property real renderCameraX: gameController.cameraX
     property real renderCameraY: gameController.cameraY
+
+    onActiveChanged: {
+        if (!active) gameScene.resetInputState()
+    }
 
     function refresh() {
         refreshUnits()
@@ -47,6 +53,7 @@ ApplicationWindow {
         processCombatEvent()
         processDashEvent()
         processDeathEvent()
+        processRetributionEvent()
         currentSkillStatus = gameController.skillStatus()
         skillCards = gameController.upgradeChoicePending ? gameController.skillUpgradeOptions() : []
         currentBoss = gameController.activeBoss()
@@ -154,16 +161,26 @@ ApplicationWindow {
         const vector = directionVector(event.direction)
         attackOffsets[event.attackerId] = { x: vector.x * 0.22, y: vector.y * 0.22, ttl: 140 }
         hitEffects[event.targetId] = { ttl: 150 }
-        if (event.targetId === 1 && (currentSkillStatus.thornsPercent || 0) > 0) {
-            thornsEffects[event.attackerId] = { ttl: 260 }
-            thornsBursts.push({
-                fromX: event.targetWorldX,
-                fromY: event.targetWorldY,
-                toX: event.attackerWorldX,
-                toY: event.attackerWorldY,
-                ttl: 260
-            })
-        }
+    }
+
+    function processRetributionEvent() {
+        const event = gameController.lastRetributionEvent()
+        if (!event.sequence || event.sequence === lastRetributionSequence) return
+        lastRetributionSequence = event.sequence
+        thornsEffects[event.attackerId] = { ttl: 260 }
+        thornsBursts.push({
+            fromX: event.playerWorldX,
+            fromY: event.playerWorldY,
+            toX: event.attackerWorldX,
+            toY: event.attackerWorldY,
+            ttl: 260
+        })
+        retributionFlashes.push({
+            worldX: event.playerWorldX,
+            worldY: event.playerWorldY,
+            ttl: 180,
+            duration: 180
+        })
     }
 
     function processDashEvent() {
@@ -199,13 +216,14 @@ ApplicationWindow {
         refresh()
     }
 
-    function triggerDash() {
+    function triggerDash(direction) {
         if (paused || gameController.playerDead || gameController.upgradeChoicePending
                 || Date.now() < dashInputLockedUntilMs) return
+        facingDirection = direction
         let dashed = false
-        if (facingDirection === "up") dashed = gameController.dashUp()
-        else if (facingDirection === "down") dashed = gameController.dashDown()
-        else if (facingDirection === "left") dashed = gameController.dashLeft()
+        if (direction === "up") dashed = gameController.dashUp()
+        else if (direction === "down") dashed = gameController.dashDown()
+        else if (direction === "left") dashed = gameController.dashLeft()
         else dashed = gameController.dashRight()
         if (dashed) dashInputLockedUntilMs = Date.now() + dashAnimationDurationMs
         refresh()
@@ -293,6 +311,11 @@ ApplicationWindow {
             if (thornsBursts[b].ttl <= 0) thornsBursts.splice(b, 1)
             changed = true
         }
+        for (let r = retributionFlashes.length - 1; r >= 0; --r) {
+            retributionFlashes[r].ttl -= deltaMs
+            if (retributionFlashes[r].ttl <= 0) retributionFlashes.splice(r, 1)
+            changed = true
+        }
         for (let e = explosionEffects.length - 1; e >= 0; --e) {
             explosionEffects[e].ttl -= deltaMs
             if (explosionEffects[e].ttl <= 0) explosionEffects.splice(e, 1)
@@ -316,6 +339,7 @@ ApplicationWindow {
             root.processCombatEvent()
             root.processDashEvent()
             root.processDeathEvent()
+            root.processRetributionEvent()
             root.currentSkillStatus = gameController.skillStatus()
             root.skillCards = gameController.upgradeChoicePending
                 ? gameController.skillUpgradeOptions() : []
@@ -327,15 +351,6 @@ ApplicationWindow {
         }
     }
 
-    Shortcut { sequence: "W"; onActivated: root.moveDirection("up") }
-    Shortcut { sequence: "Up"; onActivated: root.moveDirection("up") }
-    Shortcut { sequence: "S"; onActivated: root.moveDirection("down") }
-    Shortcut { sequence: "Down"; onActivated: root.moveDirection("down") }
-    Shortcut { sequence: "A"; onActivated: root.moveDirection("left") }
-    Shortcut { sequence: "Left"; onActivated: root.moveDirection("left") }
-    Shortcut { sequence: "D"; onActivated: root.moveDirection("right") }
-    Shortcut { sequence: "Right"; onActivated: root.moveDirection("right") }
-    Shortcut { sequence: "Space"; autoRepeat: false; onActivated: root.triggerDash() }
     Shortcut { sequence: "E"; onActivated: root.triggerExplosion() }
     Shortcut { sequence: "1"; onActivated: root.chooseCard(0) }
     Shortcut { sequence: "2"; onActivated: root.chooseCard(1) }
@@ -367,10 +382,12 @@ ApplicationWindow {
             explosionEffects: root.explosionEffects
             thornsEffects: root.thornsEffects
             thornsBursts: root.thornsBursts
+            retributionFlashes: root.retributionFlashes
             bossAttackWarnings: root.bossAttackWarnings
             renderCameraX: root.renderCameraX
             renderCameraY: root.renderCameraY
-            onDirectionPressed: direction => root.moveDirection(direction)
+            onMoveRequested: direction => root.moveDirection(direction)
+            onDashRequested: direction => root.triggerDash(direction)
         }
 
         HudPanel {
