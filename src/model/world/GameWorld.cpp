@@ -431,7 +431,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
     Point cursor = start;
     Point end = start;
     bool hitEnemy = false;
-    int enemiesKilled = 0;
+    bool killedAnyEnemy = false;
     int baseAttackPower = m_player.attackPower;
     std::vector<int> bossesHit;
 
@@ -463,7 +463,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
             baseAttackPower += (m_playerLevel - playerLevelBefore) * BalanceConfig::playerAttackPerLevel;
             
             if (enemyAtTarget->hp <= 0 && enemyHpBefore > 0) {
-                enemiesKilled++;
+                killedAnyEnemy = true;
             }
             if (m_skills.piercingLance && step == maximumSteps - 1) {
                 ++maximumSteps;
@@ -486,7 +486,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
                 m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * dashDamageMultiplier())));
                 const bool killed = damageBoss(m_player, *bossAtTarget, direction);
                 if (killed) {
-                    ++enemiesKilled;
+                    killedAnyEnemy = true;
                     m_bosses.erase(bossAtTarget);
                 }
             }
@@ -518,8 +518,8 @@ bool GameWorld::tryPlayerDash(Direction direction)
     }), m_enemies.end());
     m_player.position = end;
 
-    const int cooldownRefund = m_skills.piercingLance
-        ? enemiesKilled * (m_skills.dashCooldownMs / 2) : 0;
+    const int cooldownRefund = m_skills.piercingLance && killedAnyEnemy
+        ? m_skills.dashCooldownMs / 2 : 0;
     m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownMs - cooldownRefund);
 
     recordDashEvent(start, end, direction, hitEnemy);

@@ -292,7 +292,7 @@ private slots:
         QCOMPARE(world.dashCooldownRemainingMs(), BalanceConfig::dashInitialCooldownMs / 2);
     }
 
-    void piercingLanceRefundsFiftyPercentCooldownPerKill()
+    void piercingLanceRefundsFiftyPercentOnlyOncePerDash()
     {
         GameWorld world(30, 5);
         world.setPlayerPosition({2, 2});
@@ -305,7 +305,7 @@ private slots:
         world.enemyByIdForTesting(second).hp = 1;
 
         QVERIFY(world.tryPlayerDash(Direction::Right));
-        QCOMPARE(world.dashCooldownRemainingMs(), 0);
+        QCOMPARE(world.dashCooldownRemainingMs(), BalanceConfig::dashInitialCooldownMs / 2);
     }
 
     void poisonKillCreatesInheritedAlly()
