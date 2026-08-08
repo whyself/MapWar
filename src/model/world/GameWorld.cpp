@@ -1323,6 +1323,7 @@ void GameWorld::applyLevelUp()
     ++m_playerLevel;
     m_player.level = m_playerLevel;
     m_playerExperienceToNextLevel = BalanceConfig::experienceRequiredForLevel(m_playerLevel);
+    if (m_playerLevel == BalanceConfig::maxPlayerLevel) m_playerExperience = 0;
     m_player.maxHp += BalanceConfig::playerHpPerLevel;
     m_player.attackPower += BalanceConfig::playerAttackPerLevel;
     m_player.moveCooldownMs = BalanceConfig::playerMoveCooldownMs(m_playerLevel);
