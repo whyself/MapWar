@@ -22,8 +22,8 @@ ApplicationWindow {
     property int lastCombatSequence: 0
     property int lastDashSequence: 0
     property int lastDeathSequence: 0
-    readonly property int dashAnimationDurationMs: 260
-    property int dashInputLockRemainingMs: 0
+    readonly property int dashAnimationDurationMs: 250
+    property double dashInputLockedUntilMs: 0
     property string facingDirection: "right"
     property bool paused: false
     property var attackOffsets: ({})
@@ -201,13 +201,13 @@ ApplicationWindow {
 
     function triggerDash() {
         if (paused || gameController.playerDead || gameController.upgradeChoicePending
-                || dashInputLockRemainingMs > 0) return
+                || Date.now() < dashInputLockedUntilMs) return
         let dashed = false
         if (facingDirection === "up") dashed = gameController.dashUp()
         else if (facingDirection === "down") dashed = gameController.dashDown()
         else if (facingDirection === "left") dashed = gameController.dashLeft()
         else dashed = gameController.dashRight()
-        if (dashed) dashInputLockRemainingMs = dashAnimationDurationMs
+        if (dashed) dashInputLockedUntilMs = Date.now() + dashAnimationDurationMs
         refresh()
     }
 
@@ -248,7 +248,6 @@ ApplicationWindow {
 
     function updateAnimations(deltaMs) {
         let changed = false
-        dashInputLockRemainingMs = Math.max(0, dashInputLockRemainingMs - deltaMs)
         for (let i = 0; i < renderedUnits.length; ++i) {
             const unit = renderedUnits[i]
             const nextX = unit.displayX + (unit.worldX - unit.displayX) * 0.42

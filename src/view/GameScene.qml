@@ -92,7 +92,7 @@ Item {
 
             for (const dashId in scene.dashEffects) {
                 const dashTrail = scene.dashEffects[dashId]
-                const duration = dashTrail.duration || 260
+                const duration = dashTrail.duration || 250
                 const progress = 1 - Math.max(0, dashTrail.ttl / duration)
                 const eased = 1 - Math.pow(1 - progress, 3)
                 const startX = (dashTrail.fromX + 0.5 - viewStartX) * scene.tileSize
@@ -125,7 +125,7 @@ Item {
                 let displayX = unit.displayX
                 let displayY = unit.displayY
                 if (dash) {
-                    const duration = dash.duration || 260
+                    const duration = dash.duration || 250
                     const progress = 1 - Math.max(0, dash.ttl / duration)
                     const eased = 1 - Math.pow(1 - progress, 3)
                     displayX = dash.fromX + (dash.toX - dash.fromX) * eased
