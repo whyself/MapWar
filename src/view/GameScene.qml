@@ -1,0 +1,178 @@
+import QtQuick
+
+Item {
+    id: scene
+
+    required property int tileSize
+    required property int columns
+    required property int rows
+    required property var tiles
+    required property var renderedUnits
+    required property var attackOffsets
+    required property var hitEffects
+    required property var dashEffects
+    required property var deathEffects
+    required property var explosionEffects
+    required property var thornsEffects
+    required property var thornsBursts
+    required property real renderCameraX
+    required property real renderCameraY
+
+    signal directionPressed(string direction)
+
+    focus: true
+
+    function requestPaint() {
+        canvas.requestPaint()
+    }
+
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Up || event.key === Qt.Key_W) {
+            directionPressed("up")
+            event.accepted = true
+        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_S) {
+            directionPressed("down")
+            event.accepted = true
+        } else if (event.key === Qt.Key_Left || event.key === Qt.Key_A) {
+            directionPressed("left")
+            event.accepted = true
+        } else if (event.key === Qt.Key_Right || event.key === Qt.Key_D) {
+            directionPressed("right")
+            event.accepted = true
+        }
+    }
+
+    Canvas {
+        id: canvas
+        anchors.fill: parent
+
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            const viewStartX = scene.renderCameraX - scene.columns / 2
+            const viewStartY = scene.renderCameraY - scene.rows / 2
+
+            for (let i = 0; i < scene.tiles.length; ++i) {
+                const tile = scene.tiles[i]
+                const x = (tile.worldX - viewStartX) * scene.tileSize
+                const y = (tile.worldY - viewStartY) * scene.tileSize
+                ctx.fillStyle = tile.type === "floor" ? "#4f8f46" : "#686d70"
+                ctx.fillRect(x, y, scene.tileSize, scene.tileSize)
+                ctx.strokeStyle = "rgba(0, 0, 0, 0.18)"
+                ctx.strokeRect(x, y, scene.tileSize, scene.tileSize)
+            }
+
+            for (let e = 0; e < scene.explosionEffects.length; ++e) {
+                const effect = scene.explosionEffects[e]
+                const progress = 1 - Math.max(0, effect.ttl / 360)
+                const centerX = (effect.worldX + 0.5 - viewStartX) * scene.tileSize
+                const centerY = (effect.worldY + 0.5 - viewStartY) * scene.tileSize
+                const radius = (effect.range + 0.4 + progress * 0.7) * scene.tileSize
+                ctx.globalAlpha = Math.max(0, effect.ttl / 360)
+                ctx.strokeStyle = "#ffcf66"
+                ctx.lineWidth = 4
+                ctx.beginPath()
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
+                ctx.stroke()
+                ctx.fillStyle = "rgba(255, 99, 71, 0.18)"
+                ctx.beginPath()
+                ctx.arc(centerX, centerY, radius * 0.75, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.globalAlpha = 1
+            }
+
+            for (let j = 0; j < scene.renderedUnits.length; ++j) {
+                const unit = scene.renderedUnits[j]
+                const attack = scene.attackOffsets[unit.id]
+                const hit = scene.hitEffects[unit.id]
+                const dash = scene.dashEffects[unit.id]
+                const thorn = scene.thornsEffects[unit.id]
+                const attackProgress = attack ? Math.max(0, attack.ttl / 140) : 0
+                const leanX = attack ? attack.x * Math.sin(attackProgress * Math.PI) : 0
+                const leanY = attack ? attack.y * Math.sin(attackProgress * Math.PI) : 0
+                let displayX = unit.displayX
+                let displayY = unit.displayY
+                if (dash) {
+                    const progress = 1 - Math.max(0, dash.ttl / 180)
+                    const eased = 1 - Math.pow(1 - progress, 3)
+                    displayX = dash.fromX + (dash.toX - dash.fromX) * eased
+                    displayY = dash.fromY + (dash.toY - dash.fromY) * eased
+                }
+
+                const unitX = (displayX + leanX - viewStartX) * scene.tileSize
+                const unitY = (displayY + leanY - viewStartY) * scene.tileSize
+                const horizontalLean = Math.abs(leanX) > Math.abs(leanY)
+                const stretch = attack ? Math.sin(attackProgress * Math.PI) * 4 : 0
+                const poisoned = unit.type === "enemy" && unit.poisonRemainingMs > 0
+                const poisonPulse = poisoned ? (0.45 + 0.35 * Math.sin(Date.now() / 90)) : 0
+                const inset = hit ? 2 : 4
+                const width = scene.tileSize - inset * 2 + (horizontalLean ? stretch : -stretch * 0.5)
+                const height = scene.tileSize - inset * 2 + (!horizontalLean ? stretch : -stretch * 0.5)
+
+                if (poisoned) {
+                    ctx.globalAlpha = poisonPulse
+                    ctx.fillStyle = "#b362ff"
+                    ctx.fillRect(unitX + 1, unitY + 1, scene.tileSize - 2, scene.tileSize - 2)
+                    ctx.globalAlpha = 1
+                }
+
+                ctx.fillStyle = poisoned ? "#8e44ad"
+                    : (hit ? "#f4f0df" : (unit.type === "player" ? "#2f80ed" : "#d64545"))
+                ctx.fillRect(unitX + inset, unitY + inset, width, height)
+
+                if (thorn) {
+                    ctx.strokeStyle = "#7df58b"
+                    ctx.lineWidth = 3
+                    ctx.strokeRect(unitX + 2, unitY + 2, scene.tileSize - 4, scene.tileSize - 4)
+                }
+
+                if (unit.type === "enemy") {
+                    const hpRatio = Math.max(0, Math.min(1, unit.hp / Math.max(1, unit.maxHp)))
+                    ctx.fillStyle = "rgba(0, 0, 0, 0.55)"
+                    ctx.fillRect(unitX + 2, unitY - 7, scene.tileSize - 4, 4)
+                    ctx.fillStyle = hpRatio > 0.45 ? "#71e57f" : "#ff725f"
+                    ctx.fillRect(unitX + 2, unitY - 7, (scene.tileSize - 4) * hpRatio, 4)
+                    ctx.fillStyle = "#ffffff"
+                    ctx.font = "11px sans-serif"
+                    ctx.fillText("Lv." + unit.level, unitX + 3, unitY - 10)
+                    if (poisoned) {
+                        ctx.fillStyle = "#d7a4ff"
+                        ctx.fillText("毒 " + unit.poisonDps + "/秒", unitX + 4,
+                                     unitY + scene.tileSize + 10)
+                    }
+                }
+            }
+
+            for (let b = 0; b < scene.thornsBursts.length; ++b) {
+                const burst = scene.thornsBursts[b]
+                const alpha = Math.max(0, burst.ttl / 260)
+                const x1 = (burst.fromX + 0.5 - viewStartX) * scene.tileSize
+                const y1 = (burst.fromY + 0.5 - viewStartY) * scene.tileSize
+                const x2 = (burst.toX + 0.5 - viewStartX) * scene.tileSize
+                const y2 = (burst.toY + 0.5 - viewStartY) * scene.tileSize
+                ctx.globalAlpha = alpha
+                ctx.strokeStyle = "#72ff88"
+                ctx.lineWidth = 3
+                ctx.beginPath()
+                ctx.moveTo(x1, y1)
+                ctx.lineTo(x2, y2)
+                ctx.stroke()
+                ctx.globalAlpha = 1
+            }
+
+            for (const deathId in scene.deathEffects) {
+                const dead = scene.deathEffects[deathId]
+                const progress = 1 - Math.max(0, dead.ttl / 260)
+                const centerX = (dead.worldX + 0.5 - viewStartX) * scene.tileSize
+                const centerY = (dead.worldY + 0.5 - viewStartY) * scene.tileSize
+                const alpha = Math.max(0, dead.ttl / 260)
+                const squareSize = scene.tileSize * (0.95 - progress * 0.2)
+                ctx.globalAlpha = alpha
+                ctx.fillStyle = "#ffffff"
+                ctx.fillRect(centerX - squareSize / 2, centerY - squareSize / 2,
+                             squareSize, squareSize)
+                ctx.globalAlpha = 1
+            }
+        }
+    }
+}

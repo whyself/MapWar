@@ -3,8 +3,8 @@
 #include <QObject>
 #include <QVariantList>
 
-#include "model/Direction.h"
-#include "model/GameWorld.h"
+#include "model/core/Direction.h"
+#include "model/world/GameWorld.h"
 
 class GameController : public QObject
 {

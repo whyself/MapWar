@@ -1,7 +1,8 @@
 #include "GameController.h"
 
+#include "SnapshotMapper.h"
+
 #include <QRandomGenerator>
-#include <QVariantMap>
 
 GameController::GameController(QObject *parent)
     : GameController(0xC0FFEEu, parent)
@@ -94,147 +95,27 @@ void GameController::update(int deltaMs)
 
 QVariantList GameController::visibleTiles(int columns, int rows) const
 {
-    QVariantList tiles;
-    if (columns <= 0 || rows <= 0) {
-        return tiles;
-    }
-
-    const int startX = cameraX() - columns / 2;
-    const int startY = cameraY() - rows / 2;
-
-    for (int screenY = 0; screenY < rows; ++screenY) {
-        for (int screenX = 0; screenX < columns; ++screenX) {
-            const Point worldPoint{startX + screenX, startY + screenY};
-            QVariantMap tile;
-            tile["screenX"] = screenX;
-            tile["screenY"] = screenY;
-            tile["worldX"] = worldPoint.x;
-            tile["worldY"] = worldPoint.y;
-            tile["type"] = m_world.map().tileAt(worldPoint) == TileType::Floor ? "floor" : "stone";
-            tiles.append(tile);
-        }
-    }
-
-    return tiles;
+    return SnapshotMapper::visibleTiles(m_world, cameraX(), cameraY(), columns, rows);
 }
 
 QVariantList GameController::visibleUnits() const
 {
-    QVariantList units;
-    const Point camera{cameraX(), cameraY()};
-
-    QVariantMap player;
-    player["id"] = m_world.player().id;
-    player["type"] = "player";
-    player["x"] = m_world.player().position.x - camera.x;
-    player["y"] = m_world.player().position.y - camera.y;
-    player["worldX"] = m_world.player().position.x;
-    player["worldY"] = m_world.player().position.y;
-    player["hp"] = m_world.player().hp;
-    player["maxHp"] = m_world.player().maxHp;
-    player["level"] = m_world.playerLevel();
-    units.append(player);
-
-    for (const Unit &enemy : m_world.enemies()) {
-        QVariantMap unit;
-        unit["id"] = enemy.id;
-        unit["type"] = "enemy";
-        unit["x"] = enemy.position.x - camera.x;
-        unit["y"] = enemy.position.y - camera.y;
-        unit["worldX"] = enemy.position.x;
-        unit["worldY"] = enemy.position.y;
-        unit["hp"] = enemy.hp;
-        unit["maxHp"] = enemy.maxHp;
-        unit["level"] = enemy.level;
-        unit["poisonDps"] = enemy.poisonDps;
-        unit["poisonRemainingMs"] = enemy.poisonRemainingMs;
-        units.append(unit);
-    }
-
-    return units;
+    return SnapshotMapper::visibleUnits(m_world, cameraX(), cameraY());
 }
 
 QVariantMap GameController::lastCombatEvent() const
 {
-    QVariantMap event;
-    const std::optional<CombatEvent> combatEvent = m_world.lastCombatEvent();
-    if (!combatEvent.has_value()) {
-        return event;
-    }
-
-    event["sequence"] = combatEvent->sequence;
-    event["attackerId"] = combatEvent->attackerId;
-    event["targetId"] = combatEvent->targetId;
-    event["attackerWorldX"] = combatEvent->attackerPosition.x;
-    event["attackerWorldY"] = combatEvent->attackerPosition.y;
-    event["targetWorldX"] = combatEvent->targetPosition.x;
-    event["targetWorldY"] = combatEvent->targetPosition.y;
-
-    switch (combatEvent->direction) {
-    case Direction::Up:
-        event["direction"] = "up";
-        break;
-    case Direction::Down:
-        event["direction"] = "down";
-        break;
-    case Direction::Left:
-        event["direction"] = "left";
-        break;
-    case Direction::Right:
-        event["direction"] = "right";
-        break;
-    }
-
-    return event;
+    return SnapshotMapper::combatEvent(m_world);
 }
 
 QVariantMap GameController::lastDashEvent() const
 {
-    QVariantMap event;
-    const std::optional<DashEvent> dashEvent = m_world.lastDashEvent();
-    if (!dashEvent.has_value()) {
-        return event;
-    }
-
-    event["sequence"] = dashEvent->sequence;
-    event["unitId"] = dashEvent->unitId;
-    event["startWorldX"] = dashEvent->startPosition.x;
-    event["startWorldY"] = dashEvent->startPosition.y;
-    event["endWorldX"] = dashEvent->endPosition.x;
-    event["endWorldY"] = dashEvent->endPosition.y;
-    event["hitEnemy"] = dashEvent->hitEnemy;
-
-    switch (dashEvent->direction) {
-    case Direction::Up:
-        event["direction"] = "up";
-        break;
-    case Direction::Down:
-        event["direction"] = "down";
-        break;
-    case Direction::Left:
-        event["direction"] = "left";
-        break;
-    case Direction::Right:
-        event["direction"] = "right";
-        break;
-    }
-
-    return event;
+    return SnapshotMapper::dashEvent(m_world);
 }
 
 QVariantMap GameController::lastDeathEvent() const
 {
-    QVariantMap event;
-    const std::optional<DeathEvent> deathEvent = m_world.lastDeathEvent();
-    if (!deathEvent.has_value()) {
-        return event;
-    }
-
-    event["sequence"] = deathEvent->sequence;
-    event["unitId"] = deathEvent->unitId;
-    event["worldX"] = deathEvent->position.x;
-    event["worldY"] = deathEvent->position.y;
-    return event;
+    return SnapshotMapper::deathEvent(m_world);
 }
 
 int GameController::upgradeCost(const QString &type) const
@@ -258,56 +139,7 @@ bool GameController::upgrade(const QString &type)
 
 QVariantList GameController::skillUpgradeOptions() const
 {
-    QVariantList options;
-    for (const SkillUpgradeOption &option : m_world.pendingSkillOptions()) {
-        QVariantMap item;
-        item["id"] = option.id;
-        switch (option.type) {
-        case SkillUpgradeType::LifeSteal:
-            item["type"] = "lifeSteal";
-            item["title"] = m_world.lifeStealPercent() <= 0.0 ? "解锁吸血" : "强化吸血";
-            item["description"] = "吸血率 +20%，最高 100%。当前 " + QString::number(static_cast<int>(m_world.lifeStealPercent() * 100)) + "%。";
-            break;
-        case SkillUpgradeType::Dash:
-            item["type"] = "dash";
-            if (option.amount == 2) {
-                item["title"] = "异化：超频闪击";
-                item["description"] = "冲刺极致突破！击杀敌人 100% 重置冲刺冷却，最大距离 +1 格。";
-            } else if (m_world.playerLevel() % 20 == 0 && !m_world.hasAdvancedDash()) {
-                item["title"] = "异化：贯穿冲刺";
-                item["description"] = "异化：冲刺贯穿路径内所有敌人（击杀返还50%冷却，每穿过一人伤害倍率 +0.5）。";
-            } else {
-                item["title"] = m_world.hasAdvancedDash() ? "强化贯穿冲刺" : "强化冲刺";
-                item["description"] = "冷却 -0.30秒，距离最高 9 格，之后伤害倍率 +0.50。";
-            }
-            break;
-        case SkillUpgradeType::Explosion:
-            item["type"] = "explosion";
-            if (option.amount == 2) {
-                item["title"] = "异化：大崩灭";
-                item["description"] = "核爆坍塌！5重爆炸的波及范围均 +1，且中心点伤害倍率 +1.0。";
-            } else if (m_world.playerLevel() % 20 == 0 && !m_world.hasAdvancedExplosion()) {
-                item["title"] = "异化：五重爆炸";
-                item["description"] = "异化：中心和上下左右同时产生 5 个爆炸（支持多重伤害叠加）。";
-            } else {
-                item["title"] = m_world.hasAdvancedExplosion() ? "强化五重爆炸" : "强化爆炸";
-                item["description"] = "冷却 -0.50秒，范围最高 3 格，伤害倍率 +0.60。";
-            }
-            break;
-        case SkillUpgradeType::Thorns:
-            item["type"] = "thorns";
-            item["title"] = "强化反伤";
-            item["description"] = "受击时反弹本次伤害的 40%，最高 200%。当前 " + QString::number(static_cast<int>(m_world.thornsPercent() * 100)) + "%。";
-            break;
-        case SkillUpgradeType::Poison:
-            item["type"] = "poison";
-            item["title"] = "强化毒素";
-            item["description"] = "命中敌人后附加 3 秒中毒，每秒伤害 +25，最高 150。当前每秒 " + QString::number(m_world.poisonDamagePerSecond()) + "。";
-            break;
-        }
-        options.append(item);
-    }
-    return options;
+    return SnapshotMapper::skillCards(m_world);
 }
 
 bool GameController::chooseSkillUpgrade(int optionId)
@@ -321,25 +153,7 @@ bool GameController::chooseSkillUpgrade(int optionId)
 
 QVariantMap GameController::skillStatus() const
 {
-    QVariantMap status;
-    status["attackPower"] = m_world.player().attackPower;
-    status["maxHp"] = m_world.player().maxHp;
-    status["attackCooldownMs"] = m_world.player().attackCooldownMs;
-    status["moveCooldownMs"] = m_world.player().moveCooldownMs;
-    status["lifeStealPercent"] = m_world.lifeStealPercent();
-    status["dashCooldownMs"] = m_world.dashCooldownMs();
-    status["dashCooldownRemainingMs"] = m_world.dashCooldownRemainingMs();
-    status["dashDistance"] = m_world.dashDistance();
-    status["dashDamageMultiplier"] = m_world.dashDamageMultiplier();
-    status["explosionCooldownMs"] = m_world.explosionCooldownMs();
-    status["explosionCooldownRemainingMs"] = m_world.explosionCooldownRemainingMs();
-    status["explosionRange"] = m_world.explosionRange();
-    status["explosionDamageMultiplier"] = m_world.explosionDamageMultiplier();
-    status["thornsPercent"] = m_world.thornsPercent();
-    status["poisonDamagePerSecond"] = m_world.poisonDamagePerSecond();
-    status["advancedDash"] = m_world.hasAdvancedDash();
-    status["advancedExplosion"] = m_world.hasAdvancedExplosion();
-    return status;
+    return SnapshotMapper::skillStatus(m_world);
 }
 
 bool GameController::explosion()

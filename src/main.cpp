@@ -1,6 +1,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QUrl>
 
 #include "controller/GameController.h"
 
@@ -12,7 +13,7 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("gameController", &controller);
-    engine.loadFromModule("MapWar", "Main");
+    engine.load(QUrl(QStringLiteral("qrc:/MapWar/Main.qml")));
     if (engine.rootObjects().isEmpty()) {
         return 1;
     }

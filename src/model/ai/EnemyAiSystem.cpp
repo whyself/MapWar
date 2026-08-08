@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdlib>
 
-#include "Direction.h"
+#include "model/core/Direction.h"
 
 namespace {
 int manhattan(Point a, Point b)

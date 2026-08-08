@@ -5,9 +5,9 @@
 #include <utility>
 #include <vector>
 
-#include "Direction.h"
-#include "TileMap.h"
-#include "Unit.h"
+#include "model/core/Direction.h"
+#include "model/core/TileMap.h"
+#include "model/core/Unit.h"
 
 struct CombatEvent
 {

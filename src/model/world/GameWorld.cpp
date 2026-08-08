@@ -6,8 +6,8 @@
 #include <cstdlib>
 #include <random>
 
-#include "CombatSystem.h"
-#include "EnemyAiSystem.h"
+#include "model/ai/EnemyAiSystem.h"
+#include "model/combat/CombatSystem.h"
 
 namespace {
 std::pair<int, int> keyFor(Point point)

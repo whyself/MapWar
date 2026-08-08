@@ -2,8 +2,8 @@
 
 #include <functional>
 
-#include "TileMap.h"
-#include "Unit.h"
+#include "model/core/TileMap.h"
+#include "model/core/Unit.h"
 
 class EnemyAiSystem
 {
