@@ -24,7 +24,7 @@ Item {
             Text { color: "white"; font.pixelSize: 18; text: "等级 " + hud.gameController.playerLevel + "   生命 " + hud.gameController.playerHp + " / " + hud.gameController.playerMaxHp }
             ProgressBar { width: parent.width; height: 10; from: 0; to: hud.gameController.playerExperienceToNextLevel; value: hud.gameController.playerExperience }
             Text { color: "#d8e8d2"; font.pixelSize: 13; text: "经验 " + hud.gameController.playerExperience + " / " + hud.gameController.playerExperienceToNextLevel }
-            Text { color: "#f1c46a"; font.pixelSize: 13; text: "分数 " + hud.gameController.score }
+            Text { color: "#f1c46a"; font.pixelSize: 13; text: "分数 " + hud.gameController.score + "   死亡 " + hud.gameController.playerDeathCount }
             Text {
                 color: "#9eb4a8"
                 font.pixelSize: 13

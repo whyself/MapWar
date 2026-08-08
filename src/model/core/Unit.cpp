@@ -49,6 +49,7 @@ Unit Unit::createBoss(int id, Point position, int maxHp)
     unit.maxHp = maxHp;
     unit.experienceReward = 0;
     unit.attackPower = BalanceConfig::bossAttackPower;
+    unit.bossAreaDamage = BalanceConfig::bossAreaDamageForMaxHp(maxHp);
     unit.attackCooldownMs = BalanceConfig::bossContactCooldownMs;
     unit.moveCooldownMs = BalanceConfig::bossMoveCooldownMs;
     return unit;

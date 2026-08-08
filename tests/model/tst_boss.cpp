@@ -97,24 +97,46 @@ private slots:
     {
         GameWorld world(30, 30);
         QCOMPARE(BalanceConfig::eliteWaveSize, 20);
-        QCOMPARE(BalanceConfig::bossAttackPower, 300);
+        QCOMPARE(BalanceConfig::bossAttackPower, 100);
         QCOMPARE(BalanceConfig::bossContactCooldownMs, 1200);
-        QCOMPARE(BalanceConfig::bossAreaDamage, 400);
+        QCOMPARE(BalanceConfig::level50BossAreaDamage, 50);
+        QCOMPARE(BalanceConfig::level100BossAreaDamage, 100);
         QCOMPARE(BalanceConfig::bossAreaCooldownMs, 3500);
         world.player().maxHp = world.player().hp = 1000;
         world.setPlayerPosition({10, 4});
-        const int id = world.addBossForTesting({10, 10}, 1000);
+        const int id = world.addBossForTesting({10, 10}, BalanceConfig::level50BossHp);
+        QCOMPARE(world.bossByIdForTesting(id).bossAreaDamage, 50);
         world.startBossAreaForTesting(id);
         world.tick(599);
         QCOMPARE(world.player().hp, 1000);
         world.tick(1);
-        QCOMPARE(world.player().hp, 600);
+        QCOMPARE(world.player().hp, 950);
         QCOMPARE(world.player().poisonDps, 0);
         world.startBossContactForTesting(id, world.player().id);
         world.tick(349);
-        QCOMPARE(world.player().hp, 600);
+        QCOMPARE(world.player().hp, 950);
         world.tick(1);
-        QCOMPARE(world.player().hp, 300);
+        QCOMPARE(world.player().hp, 850);
+
+        GameWorld lateBossWorld(30, 30);
+        lateBossWorld.player().maxHp = lateBossWorld.player().hp = 1000;
+        lateBossWorld.setPlayerPosition({10, 4});
+        const int lateBoss = lateBossWorld.addBossForTesting(
+            {10, 10}, BalanceConfig::level100BossHp);
+        QCOMPARE(lateBossWorld.bossByIdForTesting(lateBoss).bossAreaDamage, 100);
+        lateBossWorld.startBossAreaForTesting(lateBoss);
+        lateBossWorld.tick(BalanceConfig::bossAreaWindupMs);
+        QCOMPARE(lateBossWorld.player().hp, 900);
+
+        GameWorld lethalAreaWorld(30, 30);
+        lethalAreaWorld.player().hp = 40;
+        lethalAreaWorld.setPlayerPosition({10, 4});
+        const int lethalBoss = lethalAreaWorld.addBossForTesting(
+            {10, 10}, BalanceConfig::level50BossHp);
+        lethalAreaWorld.startBossAreaForTesting(lethalBoss);
+        lethalAreaWorld.tick(BalanceConfig::bossAreaWindupMs);
+        QVERIFY(lethalAreaWorld.isPlayerDead());
+        QCOMPARE(lethalAreaWorld.playerDeathCount(), 1);
     }
 
     void playerSkillsDamageBossAndAddScore()
@@ -166,26 +188,28 @@ private slots:
         GameWorld playerWorld(30, 30);
         playerWorld.player().maxHp = playerWorld.player().hp = 1000;
         playerWorld.setPlayerPosition({10, 4});
-        const int playerBoss = playerWorld.addBossForTesting({10, 10}, 1000);
+        const int playerBoss = playerWorld.addBossForTesting(
+            {10, 10}, BalanceConfig::level50BossHp);
         playerWorld.startBossAreaForTesting(playerBoss);
         playerWorld.tick(600);
-        QCOMPARE(playerWorld.player().hp, 600);
+        QCOMPARE(playerWorld.player().hp, 950);
         QCOMPARE(playerWorld.player().poisonDps, 0);
         playerWorld.tick(1000);
-        QCOMPARE(playerWorld.player().hp, 600);
+        QCOMPARE(playerWorld.player().hp, 950);
 
         GameWorld allyWorld(30, 30);
         allyWorld.setPlayerPosition({2, 2});
         const int allyId = allyWorld.addAllyForTesting({10, 4});
         Unit &ally = allyWorld.allyByIdForTesting(allyId);
         ally.maxHp = ally.hp = 1000;
-        const int allyBoss = allyWorld.addBossForTesting({10, 10}, 1000);
+        const int allyBoss = allyWorld.addBossForTesting(
+            {10, 10}, BalanceConfig::level50BossHp);
         allyWorld.startBossAreaForTesting(allyBoss);
         allyWorld.tick(600);
-        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 600);
+        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 950);
         QCOMPARE(allyWorld.allyByIdForTesting(allyId).poisonDps, 0);
         allyWorld.tick(1000);
-        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 600);
+        QCOMPARE(allyWorld.allyByIdForTesting(allyId).hp, 950);
     }
 };
 

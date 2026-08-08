@@ -39,6 +39,7 @@ struct Unit
     int invulnerabilityRemainingMs = 0;
     int bossAreaCooldownRemainingMs = 3500;
     int bossAreaWindupRemainingMs = 0;
+    int bossAreaDamage = 0;
     int bossContactCooldownRemainingMs = 0;
     int bossContactWindupRemainingMs = 0;
     int bossContactTargetId = 0;

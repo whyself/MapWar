@@ -98,9 +98,19 @@ QVariantList GameController::visibleTiles(int columns, int rows) const
     return SnapshotMapper::visibleTiles(m_world, cameraX(), cameraY(), columns, rows);
 }
 
+QVariantList GameController::visibleTilesAt(int cameraX, int cameraY, int columns, int rows) const
+{
+    return SnapshotMapper::visibleTiles(m_world, cameraX, cameraY, columns, rows);
+}
+
 qint64 GameController::score() const
 {
     return static_cast<qint64>(m_world.score());
+}
+
+int GameController::playerDeathCount() const
+{
+    return m_world.playerDeathCount();
 }
 
 QVariantList GameController::visibleUnits() const
@@ -161,6 +171,13 @@ bool GameController::skipSkillUpgrade()
     const bool skipped = m_world.skipSkillUpgrade();
     if (skipped) emit stateChanged();
     return skipped;
+}
+
+bool GameController::respawn()
+{
+    const bool respawned = m_world.respawnPlayer();
+    if (respawned) emit stateChanged();
+    return respawned;
 }
 
 QVariantMap GameController::skillStatus() const

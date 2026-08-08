@@ -66,6 +66,37 @@ private slots:
         QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
         for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(!card.isEvolution);
     }
+
+    void playerCanRespawnAndDeathCountOnlyMarksTransitions()
+    {
+        GameWorld world(20, 20);
+        world.setPlayerPosition({15, 15});
+        const int enemyId = world.addEnemy({0, 0});
+        world.player().poisonDps = 50;
+        world.player().poisonRemainingMs = 3000;
+
+        world.damagePlayerForTesting(enemyId, 1000);
+        QVERIFY(world.isPlayerDead());
+        QCOMPARE(world.playerDeathCount(), 1);
+        world.damagePlayerForTesting(enemyId, 1000);
+        QCOMPARE(world.playerDeathCount(), 1);
+
+        QVERIFY(world.respawnPlayer());
+        QVERIFY(!world.isPlayerDead());
+        QCOMPARE(world.player().hp, world.player().maxHp);
+        QCOMPARE(world.player().poisonDps, 0);
+        QCOMPARE(world.player().poisonRemainingMs, 0);
+        QCOMPARE(world.player().invulnerabilityRemainingMs,
+                 BalanceConfig::playerRespawnInvulnerabilityMs);
+        QVERIFY(!world.respawnPlayer());
+
+        world.damagePlayerForTesting(enemyId, 1000);
+        QCOMPARE(world.player().hp, world.player().maxHp);
+        world.tick(BalanceConfig::playerRespawnInvulnerabilityMs);
+        world.damagePlayerForTesting(enemyId, 1000);
+        QVERIFY(world.isPlayerDead());
+        QCOMPARE(world.playerDeathCount(), 2);
+    }
 };
 
 QTEST_MAIN(GameWorldTest)

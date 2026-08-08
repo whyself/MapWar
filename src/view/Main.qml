@@ -22,6 +22,8 @@ ApplicationWindow {
     property int lastCombatSequence: 0
     property int lastDashSequence: 0
     property int lastDeathSequence: 0
+    readonly property int dashAnimationDurationMs: 260
+    property int dashInputLockRemainingMs: 0
     property string facingDirection: "right"
     property bool paused: false
     property var attackOffsets: ({})
@@ -39,9 +41,9 @@ ApplicationWindow {
     property real renderCameraY: gameController.cameraY
 
     function refresh() {
-        refreshTilesIfNeeded()
         refreshUnits()
         syncCameraToRenderedPlayer()
+        refreshTilesIfNeeded()
         processCombatEvent()
         processDashEvent()
         processDeathEvent()
@@ -53,17 +55,19 @@ ApplicationWindow {
     }
 
     function refreshTilesIfNeeded() {
-        if (tileCameraX === gameController.cameraX
-                && tileCameraY === gameController.cameraY
+        const nextTileCameraX = Math.round(renderCameraX)
+        const nextTileCameraY = Math.round(renderCameraY)
+        if (tileCameraX === nextTileCameraX
+                && tileCameraY === nextTileCameraY
                 && lastTileColumns === columns
                 && lastTileRows === rows) {
             return
         }
-        tileCameraX = gameController.cameraX
-        tileCameraY = gameController.cameraY
+        tileCameraX = nextTileCameraX
+        tileCameraY = nextTileCameraY
         lastTileColumns = columns
         lastTileRows = rows
-        tiles = gameController.visibleTiles(columns + 4, rows + 4)
+        tiles = gameController.visibleTilesAt(tileCameraX, tileCameraY, columns + 4, rows + 4)
     }
 
     function refreshUnits() {
@@ -110,8 +114,23 @@ ApplicationWindow {
         if (!player) {
             return false
         }
-        const nextX = renderCameraX + (player.displayX - renderCameraX) * 0.42
-        const nextY = renderCameraY + (player.displayY - renderCameraY) * 0.42
+        let playerRenderX = player.displayX
+        let playerRenderY = player.displayY
+        const dash = dashEffects[player.id]
+        if (dash) {
+            const duration = dash.duration || dashAnimationDurationMs
+            const progress = 1 - Math.max(0, dash.ttl / duration)
+            const eased = 1 - Math.pow(1 - progress, 3)
+            playerRenderX = dash.fromX + (dash.toX - dash.fromX) * eased
+            playerRenderY = dash.fromY + (dash.toY - dash.fromY) * eased
+            const moved = Math.abs(playerRenderX - renderCameraX) > 0.001
+                || Math.abs(playerRenderY - renderCameraY) > 0.001
+            renderCameraX = playerRenderX
+            renderCameraY = playerRenderY
+            return moved
+        }
+        const nextX = renderCameraX + (playerRenderX - renderCameraX) * 0.42
+        const nextY = renderCameraY + (playerRenderY - renderCameraY) * 0.42
         if (Math.abs(nextX - renderCameraX) <= 0.001
                 && Math.abs(nextY - renderCameraY) <= 0.001) {
             return false
@@ -158,7 +177,8 @@ ApplicationWindow {
             toY: event.endWorldY,
             direction: event.direction,
             hitEnemy: event.hitEnemy,
-            ttl: 180
+            duration: dashAnimationDurationMs,
+            ttl: dashAnimationDurationMs
         }
     }
 
@@ -180,11 +200,14 @@ ApplicationWindow {
     }
 
     function triggerDash() {
-        if (paused || gameController.playerDead || gameController.upgradeChoicePending) return
-        if (facingDirection === "up") gameController.dashUp()
-        else if (facingDirection === "down") gameController.dashDown()
-        else if (facingDirection === "left") gameController.dashLeft()
-        else gameController.dashRight()
+        if (paused || gameController.playerDead || gameController.upgradeChoicePending
+                || dashInputLockRemainingMs > 0) return
+        let dashed = false
+        if (facingDirection === "up") dashed = gameController.dashUp()
+        else if (facingDirection === "down") dashed = gameController.dashDown()
+        else if (facingDirection === "left") dashed = gameController.dashLeft()
+        else dashed = gameController.dashRight()
+        if (dashed) dashInputLockRemainingMs = dashAnimationDurationMs
         refresh()
     }
 
@@ -225,6 +248,7 @@ ApplicationWindow {
 
     function updateAnimations(deltaMs) {
         let changed = false
+        dashInputLockRemainingMs = Math.max(0, dashInputLockRemainingMs - deltaMs)
         for (let i = 0; i < renderedUnits.length; ++i) {
             const unit = renderedUnits[i]
             const nextX = unit.displayX + (unit.worldX - unit.displayX) * 0.42
@@ -237,7 +261,26 @@ ApplicationWindow {
             }
         }
         changed = syncCameraToRenderedPlayer() || changed
-        const maps = [attackOffsets, hitEffects, dashEffects, deathEffects, thornsEffects]
+        for (const dashId in dashEffects) {
+            const dash = dashEffects[dashId]
+            dash.ttl -= deltaMs
+            if (dash.ttl <= 0) {
+                for (let i = 0; i < renderedUnits.length; ++i) {
+                    if (String(renderedUnits[i].id) === String(dashId)) {
+                        renderedUnits[i].displayX = dash.toX
+                        renderedUnits[i].displayY = dash.toY
+                        if (renderedUnits[i].type === "player") {
+                            renderCameraX = dash.toX
+                            renderCameraY = dash.toY
+                        }
+                        break
+                    }
+                }
+                delete dashEffects[dashId]
+            }
+            changed = true
+        }
+        const maps = [attackOffsets, hitEffects, deathEffects, thornsEffects]
         for (let m = 0; m < maps.length; ++m) {
             const effects = maps[m]
             for (const id in effects) {
@@ -270,7 +313,6 @@ ApplicationWindow {
         repeat: true
         onTriggered: {
             if (!root.paused) gameController.update(interval)
-            root.refreshTilesIfNeeded()
             root.refreshUnits()
             root.processCombatEvent()
             root.processDashEvent()
@@ -281,6 +323,7 @@ ApplicationWindow {
             root.currentBoss = gameController.activeBoss()
             root.bossAttackWarnings = gameController.bossAttackTelegraphs()
             root.updateAnimations(interval)
+            root.refreshTilesIfNeeded()
             gameScene.requestPaint()
         }
     }
@@ -293,7 +336,7 @@ ApplicationWindow {
     Shortcut { sequence: "Left"; onActivated: root.moveDirection("left") }
     Shortcut { sequence: "D"; onActivated: root.moveDirection("right") }
     Shortcut { sequence: "Right"; onActivated: root.moveDirection("right") }
-    Shortcut { sequence: "Space"; onActivated: root.triggerDash() }
+    Shortcut { sequence: "Space"; autoRepeat: false; onActivated: root.triggerDash() }
     Shortcut { sequence: "E"; onActivated: root.triggerExplosion() }
     Shortcut { sequence: "1"; onActivated: root.chooseCard(0) }
     Shortcut { sequence: "2"; onActivated: root.chooseCard(1) }
@@ -365,6 +408,13 @@ ApplicationWindow {
         GameOverOverlay {
             visible: gameController.playerDead
             anchors.fill: parent
+            deathCount: gameController.playerDeathCount
+            onRespawnRequested: {
+                if (gameController.respawn()) {
+                    gameScene.forceActiveFocus()
+                    root.refresh()
+                }
+            }
         }
     }
 }

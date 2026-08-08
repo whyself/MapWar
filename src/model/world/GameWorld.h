@@ -77,6 +77,7 @@ public:
     int playerExperience() const;
     int playerExperienceToNextLevel() const;
     std::int64_t score() const;
+    int playerDeathCount() const;
     bool isPlayerDead() const;
     bool isUpgradeChoicePending() const;
     int dashCooldownMs() const;
@@ -118,6 +119,7 @@ public:
     bool tryUpgrade(UpgradeType type);
     bool chooseSkillUpgrade(int optionId);
     bool skipSkillUpgrade();
+    bool respawnPlayer();
 
     void setPlayerPosition(Point position);
     int addEnemy(Point position);
@@ -137,6 +139,7 @@ private:
     void recordCombatEvent(const Unit &attacker, const Unit &target, Direction direction);
     void recordDashEvent(Point start, Point end, Direction direction, bool hitEnemy);
     void recordDeathEvent(const Unit &unit);
+    void markPlayerDead();
     void updateEnemySpawning(int deltaMs);
     bool spawnScaledEnemy();
     void spawnEnemyWave();
@@ -201,6 +204,7 @@ private:
     int m_playerExperienceToNextLevel = 20;
     std::int64_t m_score = 0;
     int m_lifestealHealingRemainder = 0;
+    int m_playerDeathCount = 0;
     bool m_playerDead = false;
     bool m_upgradeChoicePending = false;
     int m_nextSkillOptionId = 1;

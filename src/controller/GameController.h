@@ -16,6 +16,7 @@ class GameController : public QObject
     Q_PROPERTY(int playerExperience READ playerExperience NOTIFY stateChanged)
     Q_PROPERTY(int playerExperienceToNextLevel READ playerExperienceToNextLevel NOTIFY stateChanged)
     Q_PROPERTY(qint64 score READ score NOTIFY stateChanged)
+    Q_PROPERTY(int playerDeathCount READ playerDeathCount NOTIFY stateChanged)
     Q_PROPERTY(bool playerDead READ playerDead NOTIFY stateChanged)
     Q_PROPERTY(bool upgradeChoicePending READ upgradeChoicePending NOTIFY stateChanged)
     Q_PROPERTY(int cameraX READ cameraX NOTIFY stateChanged)
@@ -32,6 +33,7 @@ public:
     int playerExperience() const;
     int playerExperienceToNextLevel() const;
     qint64 score() const;
+    int playerDeathCount() const;
     bool playerDead() const;
     bool upgradeChoicePending() const;
     int cameraX() const;
@@ -43,6 +45,7 @@ public:
     Q_INVOKABLE void moveRight();
     Q_INVOKABLE void update(int deltaMs);
     Q_INVOKABLE QVariantList visibleTiles(int columns, int rows) const;
+    Q_INVOKABLE QVariantList visibleTilesAt(int cameraX, int cameraY, int columns, int rows) const;
     Q_INVOKABLE QVariantList visibleUnits() const;
     Q_INVOKABLE QVariantMap lastCombatEvent() const;
     Q_INVOKABLE QVariantMap lastDashEvent() const;
@@ -53,6 +56,7 @@ public:
     Q_INVOKABLE QVariantList skillUpgradeOptions() const;
     Q_INVOKABLE bool chooseSkillUpgrade(int optionId);
     Q_INVOKABLE bool skipSkillUpgrade();
+    Q_INVOKABLE bool respawn();
     Q_INVOKABLE QVariantMap skillStatus() const;
     Q_INVOKABLE QVariantMap activeBoss() const;
     Q_INVOKABLE QVariantList bossAttackTelegraphs() const;

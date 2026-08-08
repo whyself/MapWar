@@ -90,6 +90,29 @@ Item {
                 ctx.globalAlpha = 1
             }
 
+            for (const dashId in scene.dashEffects) {
+                const dashTrail = scene.dashEffects[dashId]
+                const duration = dashTrail.duration || 260
+                const progress = 1 - Math.max(0, dashTrail.ttl / duration)
+                const eased = 1 - Math.pow(1 - progress, 3)
+                const startX = (dashTrail.fromX + 0.5 - viewStartX) * scene.tileSize
+                const startY = (dashTrail.fromY + 0.5 - viewStartY) * scene.tileSize
+                const headWorldX = dashTrail.fromX + (dashTrail.toX - dashTrail.fromX) * eased
+                const headWorldY = dashTrail.fromY + (dashTrail.toY - dashTrail.fromY) * eased
+                const headX = (headWorldX + 0.5 - viewStartX) * scene.tileSize
+                const headY = (headWorldY + 0.5 - viewStartY) * scene.tileSize
+                ctx.globalAlpha = Math.max(0, dashTrail.ttl / duration) * 0.48
+                ctx.strokeStyle = dashTrail.hitEnemy ? "#fff0a8" : "#8ecbff"
+                ctx.lineWidth = scene.tileSize * 0.34
+                ctx.lineCap = "round"
+                ctx.beginPath()
+                ctx.moveTo(startX, startY)
+                ctx.lineTo(headX, headY)
+                ctx.stroke()
+                ctx.lineCap = "butt"
+                ctx.globalAlpha = 1
+            }
+
             for (let j = 0; j < scene.renderedUnits.length; ++j) {
                 const unit = scene.renderedUnits[j]
                 const attack = scene.attackOffsets[unit.id]
@@ -102,7 +125,8 @@ Item {
                 let displayX = unit.displayX
                 let displayY = unit.displayY
                 if (dash) {
-                    const progress = 1 - Math.max(0, dash.ttl / 180)
+                    const duration = dash.duration || 260
+                    const progress = 1 - Math.max(0, dash.ttl / duration)
                     const eased = 1 - Math.pow(1 - progress, 3)
                     displayX = dash.fromX + (dash.toX - dash.fromX) * eased
                     displayY = dash.fromY + (dash.toY - dash.fromY) * eased

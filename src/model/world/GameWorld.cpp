@@ -109,6 +109,11 @@ std::int64_t GameWorld::score() const
     return m_score;
 }
 
+int GameWorld::playerDeathCount() const
+{
+    return m_playerDeathCount;
+}
+
 bool GameWorld::isPlayerDead() const
 {
     return m_playerDead;
@@ -620,10 +625,7 @@ void GameWorld::tick(int deltaMs)
         m_player.hp = std::max(0, m_player.hp - scaled / 1000);
         m_player.poisonDamageRemainder = scaled % 1000;
         m_player.poisonRemainingMs -= active;
-        if (m_player.hp == 0 && !m_playerDead) {
-            m_playerDead = true;
-            recordDeathEvent(m_player);
-        }
+        if (m_player.hp == 0) markPlayerDead();
     }
     m_player.invulnerabilityRemainingMs = std::max(0, m_player.invulnerabilityRemainingMs - deltaMs);
     if (m_skills.retributionUnlocked && !m_skills.retributionReady) {
@@ -676,10 +678,6 @@ void GameWorld::tick(int deltaMs)
                     recordCombatEvent(enemy, *target, Direction::Up);
                 } else {
                     recordCombatEvent(enemy, *target, Direction::Down);
-                }
-                if (m_player.hp <= 0) {
-                    m_playerDead = true;
-                    recordDeathEvent(m_player);
                 }
             }
             enemy.attackState = AttackState::CoolingDown;
@@ -909,11 +907,11 @@ void GameWorld::applyBossAreaAttack(Unit &boss)
     const auto cells = BossSystem::attackAreaCells(boss.position);
     const auto contains = [&](Point point) { return std::find(cells.begin(), cells.end(), point) != cells.end(); };
     if (contains(m_player.position)) {
-        damagePlayer(boss, BalanceConfig::bossAreaDamage);
+        damagePlayer(boss, boss.bossAreaDamage);
     }
     for (Unit &ally : m_allies) {
         if (!contains(ally.position)) continue;
-        ally.hp = std::max(0, ally.hp - BalanceConfig::bossAreaDamage);
+        ally.hp = std::max(0, ally.hp - boss.bossAreaDamage);
     }
     m_bossAttackTelegraphs.erase(std::remove_if(m_bossAttackTelegraphs.begin(), m_bossAttackTelegraphs.end(),
         [&](const BossAttackTelegraph &t) { return t.bossId == boss.id; }), m_bossAttackTelegraphs.end());
@@ -1048,6 +1046,14 @@ void GameWorld::recordDeathEvent(const Unit &unit)
     };
 }
 
+void GameWorld::markPlayerDead()
+{
+    if (m_playerDead) return;
+    m_playerDead = true;
+    ++m_playerDeathCount;
+    recordDeathEvent(m_player);
+}
+
 void GameWorld::reanimateEnemy(const Unit &enemy)
 {
     Unit ally = enemy;
@@ -1120,6 +1126,7 @@ bool GameWorld::damageBoss(Unit &attacker, Unit &boss, Direction direction)
 
 int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
 {
+    if (m_playerDead) return 0;
     if (m_player.invulnerabilityRemainingMs > 0) {
         return 0;
     }
@@ -1138,6 +1145,7 @@ int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
     }
     const int previousHp = m_player.hp;
     m_player.hp = std::max(0, m_player.hp - attemptedDamage);
+    if (m_player.hp == 0) markPlayerDead();
     return previousHp - m_player.hp;
 }
 
@@ -1395,6 +1403,22 @@ bool GameWorld::skipSkillUpgrade()
     }
     m_pendingSkillOptions.clear();
     m_upgradeChoicePending = false;
+    return true;
+}
+
+bool GameWorld::respawnPlayer()
+{
+    if (!m_playerDead) return false;
+    m_playerDead = false;
+    m_player.hp = m_player.maxHp;
+    m_player.poisonDps = 0;
+    m_player.poisonRemainingMs = 0;
+    m_player.poisonDamageRemainder = 0;
+    m_player.poisonOwnerId = 0;
+    m_player.invulnerabilityRemainingMs = BalanceConfig::playerRespawnInvulnerabilityMs;
+    m_player.attackState = AttackState::Ready;
+    m_player.attackCooldownRemainingMs = 0;
+    m_player.moveCooldownRemainingMs = 0;
     return true;
 }
 

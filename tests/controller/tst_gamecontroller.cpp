@@ -16,8 +16,11 @@ private slots:
         const QMetaObject *meta = controller.metaObject();
         QVERIFY(meta->indexOfProperty("playerHp") >= 0);
         QVERIFY(meta->indexOfProperty("playerLevel") >= 0);
+        QVERIFY(meta->indexOfProperty("playerDeathCount") >= 0);
         QVERIFY(meta->indexOfMethod("visibleTiles(int,int)") >= 0);
+        QVERIFY(meta->indexOfMethod("visibleTilesAt(int,int,int,int)") >= 0);
         QVERIFY(meta->indexOfMethod("visibleUnits()") >= 0);
+        QVERIFY(meta->indexOfMethod("respawn()") >= 0);
         QVERIFY(meta->indexOfMethod("skillStatus()") >= 0);
     }
 
@@ -27,6 +30,7 @@ private slots:
         QCOMPARE(controller.playerHp(), 300);
         QCOMPARE(controller.playerMaxHp(), 300);
         QCOMPARE(controller.playerTokens(), 0);
+        QCOMPARE(controller.playerDeathCount(), 0);
     }
 
     void controllerMovesPlayerAndUpdatesCamera()
@@ -85,6 +89,14 @@ private slots:
         QVERIFY(unit.contains("id"));
         QVERIFY(unit.contains("worldX"));
         QVERIFY(unit.contains("worldY"));
+    }
+
+    void controllerCanFetchTilesAroundRenderedCamera()
+    {
+        GameController controller(0xC0FFEEu);
+        const QVariantMap centered = controller.visibleTilesAt(12, 34, 1, 1).front().toMap();
+        QCOMPARE(centered.value("worldX").toInt(), 12);
+        QCOMPARE(centered.value("worldY").toInt(), 34);
     }
 
     void controllerExposesLatestCombatEventForAttackAnimation()

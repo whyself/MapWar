@@ -13,6 +13,7 @@ constexpr int playerInitialAttackCooldownMs = 220;
 constexpr int playerMinimumAttackCooldownMs = 120;
 constexpr int playerInitialMoveCooldownMs = 220;
 constexpr int playerMinimumMoveCooldownMs = 120;
+constexpr int playerRespawnInvulnerabilityMs = 2000;
 
 constexpr int enemyInitialHp = 30;
 constexpr int enemyInitialAttack = 5;
@@ -54,13 +55,14 @@ constexpr double piercingLanceMultiplier = 5.0;
 
 constexpr int bossSize = 3;
 constexpr int bossMoveCooldownMs = 1200;
-constexpr int bossAttackPower = 300;
+constexpr int bossAttackPower = 100;
 constexpr int bossContactCooldownMs = 1200;
 constexpr int bossContactWindupMs = 350;
 constexpr int bossAreaCooldownMs = 3500;
 constexpr int bossAreaWindupMs = 600;
 constexpr int bossAreaRadius = 8;
-constexpr int bossAreaDamage = 400;
+constexpr int level50BossAreaDamage = 50;
+constexpr int level100BossAreaDamage = 100;
 constexpr int level50BossHp = 10000;
 constexpr int level100BossHp = 50000;
 constexpr int eliteDifficultyBonus = 10;
@@ -82,4 +84,5 @@ inline int enemyExperienceAtDifficulty(int difficulty) { return enemyInitialExpe
 inline int targetEnemyCount(int elapsedMs) { return std::min(maximumEnemyCount, initialEnemyCount + 3 * (elapsedMs / 15000)); }
 inline int spawnWaveSize(int elapsedMs) { return std::min(10, 5 + elapsedMs / 90000); }
 inline int experienceRequiredForLevel(int level) { return level >= maxPlayerLevel ? 0 : 20 + (level - 1) * 6; }
+inline int bossAreaDamageForMaxHp(int maxHp) { return maxHp >= level100BossHp ? level100BossAreaDamage : level50BossAreaDamage; }
 }
