@@ -1,5 +1,7 @@
 #include <QtTest/QtTest>
 
+#include <algorithm>
+
 #include "model/core/Unit.h"
 #include "model/progression/BalanceConfig.h"
 #include "model/world/GameWorld.h"
@@ -8,11 +10,11 @@ class ProgressionTest : public QObject
 {
     Q_OBJECT
 private slots:
-    void newBalanceStartsWithStrongerSlowerEnemy()
+    void newBalanceStartsWithReducedBaseAndSlowerEnemy()
     {
         const Unit enemy = Unit::createEnemy(2, {4, 4});
-        QCOMPARE(enemy.maxHp, 35);
-        QCOMPARE(enemy.attackPower, 6);
+        QCOMPARE(enemy.maxHp, 30);
+        QCOMPARE(enemy.attackPower, 5);
         QCOMPARE(enemy.moveCooldownMs, 750);
         QCOMPARE(enemy.attackCooldownMs, 900);
         QCOMPARE(enemy.experienceReward, 8);
@@ -35,7 +37,13 @@ private slots:
         while (world.playerLevel() < 100) {
             world.addExperienceForTesting(1000000);
             if (world.isUpgradeChoicePending()) {
-                QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
+                const auto selectable = std::find_if(world.pendingSkillOptions().begin(),
+                                                      world.pendingSkillOptions().end(),
+                                                      [](const SkillCard &card) { return card.selectable; });
+                if (selectable != world.pendingSkillOptions().end())
+                    QVERIFY(world.chooseSkillUpgrade(selectable->id));
+                else
+                    QVERIFY(world.skipSkillUpgrade());
             }
         }
         QCOMPARE(world.playerLevel(), 100);
@@ -53,7 +61,7 @@ private slots:
         world.player().attackPower = 50;
         world.addEnemy({3, 2});
         QVERIFY(world.tryPlayerAction(Direction::Right));
-        QCOMPARE(world.score(), std::int64_t(35));
+        QCOMPARE(world.score(), std::int64_t(30));
     }
 };
 
