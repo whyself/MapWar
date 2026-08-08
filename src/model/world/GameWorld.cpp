@@ -719,7 +719,7 @@ void GameWorld::initializeEncounter()
     for (int i = 0; i < BalanceConfig::initialEnemyCount; ++i) {
         const int radius = BalanceConfig::spawnMinDistance
             + i % (BalanceConfig::spawnMaxDistance - BalanceConfig::spawnMinDistance + 1);
-        const Point direction = directions[static_cast<std::size_t>(i)];
+        const Point direction = directions[static_cast<std::size_t>(i) % directions.size()];
         Point candidate{m_player.position.x + direction.x * radius,
                         m_player.position.y + direction.y * radius};
         candidate.x = std::clamp(candidate.x, 0, m_map.width() - 1);

@@ -19,13 +19,13 @@ private slots:
         QCOMPARE(world.enemyByIdForTesting(id).hp, 25);
     }
 
-    void normalEnemyPopulationUsesReducedCurve()
+    void normalEnemyPopulationUsesModerateCurve()
     {
-        QCOMPARE(BalanceConfig::targetEnemyCount(0), 12);
-        QCOMPARE(BalanceConfig::targetEnemyCount(300000), 52);
-        QCOMPARE(BalanceConfig::targetEnemyCount(900000), 120);
-        QCOMPARE(BalanceConfig::spawnWaveSize(0), 2);
-        QCOMPARE(BalanceConfig::spawnWaveSize(600000), 6);
+        QCOMPARE(BalanceConfig::targetEnemyCount(0), 20);
+        QCOMPARE(BalanceConfig::targetEnemyCount(300000), 80);
+        QCOMPARE(BalanceConfig::targetEnemyCount(900000), 160);
+        QCOMPARE(BalanceConfig::spawnWaveSize(0), 5);
+        QCOMPARE(BalanceConfig::spawnWaveSize(600000), 10);
     }
 
     void normalEnemyGrowthIsFasterWithoutSpeedGrowth()
@@ -41,11 +41,11 @@ private slots:
         QCOMPARE(enemy.attackCooldownMs, 900);
     }
 
-    void encounterStartsWithTwelveEnemies()
+    void encounterStartsWithTwentyEnemies()
     {
         GameWorld world(80, 80);
         world.initializeEncounter();
-        QCOMPARE(world.enemies().size(), std::size_t(12));
+        QCOMPARE(world.enemies().size(), std::size_t(20));
     }
 };
 

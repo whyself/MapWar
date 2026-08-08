@@ -48,7 +48,7 @@ private slots:
                 ++enemyCount;
             }
         }
-        QCOMPARE(enemyCount, 12);
+        QCOMPARE(enemyCount, 20);
     }
 
     void controllerUsesLowerStoneDensityNearSpawn()
