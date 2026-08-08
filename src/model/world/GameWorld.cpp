@@ -1165,14 +1165,15 @@ Unit GameWorld::createEliteEnemy(int id, Point position) const
     Unit elite = createEnemyAtDifficulty(id, position,
         currentDifficulty + BalanceConfig::eliteDifficultyBonus);
     elite.kind = UnitKind::EliteEnemy;
-    elite.attackPower = std::max(1, elite.attackPower / BalanceConfig::eliteAttackDivisor);
-    elite.moveCooldownMs *= BalanceConfig::eliteMoveCooldownMultiplier;
+    elite.attackPower *= BalanceConfig::eliteAttackMultiplier;
+    elite.moveCooldownMs = std::max(1,
+        elite.moveCooldownMs / BalanceConfig::eliteMoveSpeedMultiplier);
     return elite;
 }
 
 void GameWorld::spawnEliteWave(Point bossCenter)
 {
-    const int targetCount = BalanceConfig::spawnWaveSize(m_elapsedMs);
+    const int targetCount = BalanceConfig::eliteWaveSize;
     int spawned = 0;
     const int maximumRadius = std::max(m_map.width(), m_map.height());
     for (int radius = 3; radius < maximumRadius && spawned < targetCount; ++radius) {
@@ -1260,7 +1261,7 @@ void GameWorld::createSkillUpgradeChoices()
     for (SkillCard &card : m_pendingSkillOptions) {
         card.id = m_nextSkillOptionId++;
     }
-    m_upgradeChoicePending = true;
+    m_upgradeChoicePending = !m_pendingSkillOptions.empty();
 }
 
 bool GameWorld::chooseSkillUpgrade(int optionId)

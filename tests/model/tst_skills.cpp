@@ -37,20 +37,37 @@ private slots:
         for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(!card.isEvolution);
     }
 
-    void levelTenShowsAllThreeEvolutions()
+    void evolutionsRequireTheirBaseSkills()
+    {
+        PlayerSkillState state;
+        QVERIFY(SkillSystem::evolutionPool(state).empty());
+        state.dashUnlocked = true;
+        QCOMPARE(SkillSystem::evolutionPool(state).size(), std::size_t(1));
+        QCOMPARE(SkillSystem::evolutionPool(state).front().effect, CardEffect::EvolvePiercingLance);
+        state.explosionUnlocked = true;
+        QCOMPARE(SkillSystem::evolutionPool(state).size(), std::size_t(2));
+        state.poisonUnlocked = true;
+        QCOMPARE(SkillSystem::evolutionPool(state).size(), std::size_t(3));
+    }
+
+    void emptyEvolutionMilestoneDoesNotPauseTheGame()
     {
         GameWorld world(10, 10, 9u);
-        world.addExperienceForTesting(128);
-        QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
-        world.addExperienceForTesting(340);
+        world.evolveForTesting(EvolutionId::PiercingLance);
+        world.evolveForTesting(EvolutionId::ArtIsExplosion);
+        world.evolveForTesting(EvolutionId::Reanimation);
+        advanceTo(world, 10);
         QCOMPARE(world.playerLevel(), 10);
-        QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
-        for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(card.isEvolution);
+        QVERIFY(!world.isUpgradeChoicePending());
+        QVERIFY(world.pendingSkillOptions().empty());
     }
 
     void evolutionChoicesShrinkFromThreeToTwoToOne()
     {
         GameWorld world(80, 80, 13u);
+        world.unlockSkillForTesting(CardEffect::UnlockDash);
+        world.unlockSkillForTesting(CardEffect::UnlockExplosion);
+        world.unlockSkillForTesting(CardEffect::UnlockPoison);
         advanceTo(world, 10);
         QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
         QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
@@ -83,7 +100,7 @@ private slots:
         const int id = world.addEnemy({3, 2});
         world.damagePlayerForTesting(id, 10);
         QCOMPARE(world.player().hp, world.player().maxHp);
-        QCOMPARE(world.enemyByIdForTesting(id).hp, 25);
+        QCOMPARE(world.enemyByIdForTesting(id).hp, 20);
         QVERIFY(!world.skills().retributionReady);
         world.damagePlayerForTesting(id, 10);
         QCOMPARE(world.player().hp, world.player().maxHp);
@@ -141,7 +158,7 @@ private slots:
         Unit &enemy = allied.enemyByIdForTesting(enemyId);
         enemy.maxHp = enemy.hp = 100;
         for (int i = 0; i < 4; ++i) allied.stepAllyAiForTesting(allyId);
-        QCOMPARE(allied.score(), std::int64_t(24));
+        QCOMPARE(allied.score(), std::int64_t(20));
         QCOMPARE(allied.player().hp, 54);
     }
 
@@ -164,7 +181,7 @@ private slots:
         explosion.player().attackPower = 10;
         explosion.addEnemy({11, 10});
         QVERIFY(explosion.tryPlayerExplosion());
-        QCOMPARE(explosion.enemies().front().hp, 15);
+        QCOMPARE(explosion.enemies().front().hp, 10);
 
         GameWorld dash(20, 5);
         dash.setPlayerPosition({2, 2});
@@ -172,25 +189,27 @@ private slots:
         dash.player().attackPower = 10;
         dash.addEnemy({5, 2});
         QVERIFY(dash.tryPlayerDash(Direction::Right));
-        QCOMPARE(dash.enemies().front().hp, 15);
+        QCOMPARE(dash.enemies().front().hp, 10);
     }
 
     void piercingLanceExtendsThroughLandingEnemies()
     {
         GameWorld world(30, 5);
         world.setPlayerPosition({2, 2});
+        world.unlockSkillForTesting(CardEffect::UnlockDash);
         world.evolveForTesting(EvolutionId::PiercingLance);
         world.player().attackPower = 10;
         world.addEnemy({12, 2});
         world.addEnemy({13, 2});
         QVERIFY(world.tryPlayerDash(Direction::Right));
         QCOMPARE(world.player().position, Point({14, 2}));
-        QCOMPARE(world.score(), std::int64_t(70));
+        QCOMPARE(world.score(), std::int64_t(60));
     }
 
     void poisonKillCreatesInheritedAlly()
     {
         GameWorld world(10, 10);
+        world.unlockSkillForTesting(CardEffect::UnlockPoison);
         world.evolveForTesting(EvolutionId::Reanimation);
         const int id = world.addEnemy({1, 1});
         Unit &enemy = world.enemyByIdForTesting(id);
@@ -212,8 +231,8 @@ private slots:
         world.stepAllyAiForTesting(allyId);
         world.stepAllyAiForTesting(allyId);
         world.stepAllyAiForTesting(allyId);
-        QCOMPARE(world.enemyByIdForTesting(enemyId).hp, 29);
-        QCOMPARE(world.score(), std::int64_t(6));
+        QCOMPARE(world.enemyByIdForTesting(enemyId).hp, 25);
+        QCOMPARE(world.score(), std::int64_t(5));
     }
 
     void allyCanTargetBossAndAddScore()
@@ -222,8 +241,8 @@ private slots:
         const int allyId = world.addAllyForTesting({5, 10});
         world.addBossForTesting({7, 10}, 100);
         world.stepAllyAiForTesting(allyId);
-        QCOMPARE(world.bosses().front().hp, 94);
-        QCOMPARE(world.score(), std::int64_t(6));
+        QCOMPARE(world.bosses().front().hp, 95);
+        QCOMPARE(world.score(), std::int64_t(5));
     }
 };
 

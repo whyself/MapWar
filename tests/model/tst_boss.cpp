@@ -29,11 +29,13 @@ private slots:
         QVERIFY(firstElite != world.enemies().end());
         QCOMPARE(std::count_if(world.enemies().begin(), world.enemies().end(), [](const Unit &unit) {
             return unit.kind == UnitKind::EliteEnemy;
-        }), BalanceConfig::spawnWaveSize(0));
+        }), BalanceConfig::eliteWaveSize);
         QCOMPARE(firstElite->level, 11);
         QCOMPARE(firstElite->maxHp, BalanceConfig::enemyHpAtDifficulty(10));
-        QCOMPARE(firstElite->attackPower, BalanceConfig::enemyAttackAtDifficulty(10) / 3);
-        QCOMPARE(firstElite->moveCooldownMs, BalanceConfig::enemyMoveCooldownMs * 3);
+        QCOMPARE(firstElite->attackPower,
+                 BalanceConfig::enemyAttackAtDifficulty(10) * BalanceConfig::eliteAttackMultiplier);
+        QCOMPARE(firstElite->moveCooldownMs,
+                 BalanceConfig::enemyMoveCooldownMs / BalanceConfig::eliteMoveSpeedMultiplier);
         QCOMPARE(firstElite->attackCooldownMs, BalanceConfig::enemyAttackCooldownMs);
         world.evaluateLevelMilestonesForTesting();
         QCOMPARE(world.bosses().size(), std::size_t(1));
@@ -107,6 +109,21 @@ private slots:
         QVERIFY(dash.tryPlayerDash(Direction::Right));
         QCOMPARE(dash.bosses().front().hp, 80);
         QCOMPARE(dash.score(), std::int64_t(20));
+    }
+
+    void piercingLanceDamagesButCannotPassBoss()
+    {
+        GameWorld world(30, 5);
+        world.setPlayerPosition({2, 2});
+        world.player().attackPower = 10;
+        world.unlockSkillForTesting(CardEffect::UnlockDash);
+        world.evolveForTesting(EvolutionId::PiercingLance);
+        world.addBossForTesting({10, 2}, 10000);
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+        QCOMPARE(world.player().position, Point({8, 2}));
+        QCOMPARE(world.bosses().front().hp, 9950);
+        QCOMPARE(world.score(), std::int64_t(50));
     }
 
     void bossCrossDealsOneTimeDamageWithoutPoison()

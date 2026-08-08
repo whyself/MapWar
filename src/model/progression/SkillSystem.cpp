@@ -29,9 +29,12 @@ std::vector<SkillCard> SkillSystem::basePool(const PlayerSkillState &s)
 std::vector<SkillCard> SkillSystem::evolutionPool(const PlayerSkillState &s)
 {
     std::vector<SkillCard> pool;
-    if (!s.piercingLance) pool.push_back({0, CardEffect::EvolvePiercingLance, true});
-    if (!s.artIsExplosion) pool.push_back({0, CardEffect::EvolveArtIsExplosion, true});
-    if (!s.reanimation) pool.push_back({0, CardEffect::EvolveReanimation, true});
+    if (s.dashUnlocked && !s.piercingLance)
+        pool.push_back({0, CardEffect::EvolvePiercingLance, true});
+    if (s.explosionUnlocked && !s.artIsExplosion)
+        pool.push_back({0, CardEffect::EvolveArtIsExplosion, true});
+    if (s.poisonUnlocked && !s.reanimation)
+        pool.push_back({0, CardEffect::EvolveReanimation, true});
     return pool;
 }
 
@@ -50,8 +53,8 @@ void SkillSystem::apply(PlayerSkillState &s, CardEffect effect)
     case CardEffect::ReduceExplosionCooldown: s.explosionCooldownMs = std::max(BalanceConfig::explosionMinimumCooldownMs, s.explosionCooldownMs - BalanceConfig::explosionCooldownStepMs); break;
     case CardEffect::UnlockDash: s.dashUnlocked = true; break;
     case CardEffect::ReduceDashCooldown: s.dashCooldownMs = std::max(BalanceConfig::dashMinimumCooldownMs, s.dashCooldownMs - BalanceConfig::dashCooldownStepMs); break;
-    case CardEffect::EvolvePiercingLance: s.dashUnlocked = true; s.piercingLance = true; break;
-    case CardEffect::EvolveArtIsExplosion: s.explosionUnlocked = true; s.artIsExplosion = true; break;
-    case CardEffect::EvolveReanimation: s.poisonUnlocked = true; s.poisonDps = std::max(s.poisonDps, BalanceConfig::poisonInitialDps); s.reanimation = true; break;
+    case CardEffect::EvolvePiercingLance: s.piercingLance = true; break;
+    case CardEffect::EvolveArtIsExplosion: s.artIsExplosion = true; break;
+    case CardEffect::EvolveReanimation: s.reanimation = true; break;
     }
 }
