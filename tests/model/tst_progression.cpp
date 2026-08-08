@@ -20,9 +20,9 @@ private slots:
 
     void playerCooldownsReachTheirFloorsAtLevelOneHundred()
     {
-        QCOMPARE(BalanceConfig::playerAttackCooldownMs(1), 350);
-        QCOMPARE(BalanceConfig::playerAttackCooldownMs(50), 261);
-        QCOMPARE(BalanceConfig::playerAttackCooldownMs(100), 170);
+        QCOMPARE(BalanceConfig::playerAttackCooldownMs(1), 220);
+        QCOMPARE(BalanceConfig::playerAttackCooldownMs(50), 171);
+        QCOMPARE(BalanceConfig::playerAttackCooldownMs(100), 120);
         QCOMPARE(BalanceConfig::playerMoveCooldownMs(1), 220);
         QCOMPARE(BalanceConfig::playerMoveCooldownMs(50), 171);
         QCOMPARE(BalanceConfig::playerMoveCooldownMs(100), 120);
@@ -41,7 +41,7 @@ private slots:
         QCOMPARE(world.playerLevel(), 100);
         QCOMPARE(world.player().hp, 40);
         QCOMPARE(world.player().attackPower, 109);
-        QCOMPARE(world.player().attackCooldownMs, 170);
+        QCOMPARE(world.player().attackCooldownMs, 120);
         QCOMPARE(world.player().moveCooldownMs, 120);
         QCOMPARE(world.playerExperienceToNextLevel(), 0);
     }

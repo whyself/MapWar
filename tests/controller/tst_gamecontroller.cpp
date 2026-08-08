@@ -24,8 +24,8 @@ private slots:
     void controllerExposesPlayerHudValues()
     {
         GameController controller;
-        QCOMPARE(controller.playerHp(), 100);
-        QCOMPARE(controller.playerMaxHp(), 100);
+        QCOMPARE(controller.playerHp(), 200);
+        QCOMPARE(controller.playerMaxHp(), 200);
         QCOMPARE(controller.playerTokens(), 0);
     }
 
