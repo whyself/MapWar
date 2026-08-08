@@ -29,12 +29,12 @@ std::vector<SkillCard> SkillSystem::basePool(const PlayerSkillState &s)
 std::vector<SkillCard> SkillSystem::evolutionPool(const PlayerSkillState &s)
 {
     std::vector<SkillCard> pool;
-    if (s.dashUnlocked && !s.piercingLance)
-        pool.push_back({0, CardEffect::EvolvePiercingLance, true});
-    if (s.explosionUnlocked && !s.artIsExplosion)
-        pool.push_back({0, CardEffect::EvolveArtIsExplosion, true});
-    if (s.poisonUnlocked && !s.reanimation)
-        pool.push_back({0, CardEffect::EvolveReanimation, true});
+    if (!s.piercingLance)
+        pool.push_back({0, CardEffect::EvolvePiercingLance, true, s.dashUnlocked});
+    if (!s.artIsExplosion)
+        pool.push_back({0, CardEffect::EvolveArtIsExplosion, true, s.explosionUnlocked});
+    if (!s.reanimation)
+        pool.push_back({0, CardEffect::EvolveReanimation, true, s.poisonUnlocked});
     return pool;
 }
 

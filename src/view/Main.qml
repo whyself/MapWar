@@ -350,6 +350,11 @@ ApplicationWindow {
             anchors.fill: parent
             cards: root.skillCards
             onCardChosen: optionId => root.chooseCardById(optionId)
+            onSkipChosen: {
+                gameController.skipSkillUpgrade()
+                gameScene.forceActiveFocus()
+                root.refresh()
+            }
         }
 
         PauseOverlay {

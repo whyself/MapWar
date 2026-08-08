@@ -52,6 +52,7 @@ public:
     Q_INVOKABLE bool upgrade(const QString &type);
     Q_INVOKABLE QVariantList skillUpgradeOptions() const;
     Q_INVOKABLE bool chooseSkillUpgrade(int optionId);
+    Q_INVOKABLE bool skipSkillUpgrade();
     Q_INVOKABLE QVariantMap skillStatus() const;
     Q_INVOKABLE QVariantMap activeBoss() const;
     Q_INVOKABLE QVariantList crossTelegraphs() const;

@@ -791,6 +791,14 @@ void GameWorld::stepAlly(Unit &ally)
         const AttackResult result = CombatSystem::attack(ally, target);
         addScoreForPlayerFactionDamage(ally.faction, result.damageDealt);
         ally.attackCooldownRemainingMs = ally.attackCooldownMs;
+        if (normalTarget != nullptr && result.targetKilled) {
+            const int id = normalTarget->id;
+            handleEnemyDeath(*normalTarget, UnitKind::Ally);
+            m_enemies.erase(std::remove_if(m_enemies.begin(), m_enemies.end(), [id](const Unit &enemy) {
+                return enemy.id == id;
+            }), m_enemies.end());
+            rebuildOccupancy();
+        }
         if (bossTarget != nullptr && result.targetKilled) {
             recordDeathEvent(*bossTarget);
             const int id = bossTarget->id;
@@ -984,6 +992,39 @@ void GameWorld::recordDeathEvent(const Unit &unit)
     };
 }
 
+void GameWorld::reanimateEnemy(const Unit &enemy)
+{
+    Unit ally = enemy;
+    ally.id = m_nextUnitId++;
+    ally.kind = UnitKind::Ally;
+    ally.faction = Faction::Player;
+    ally.ownerId = m_player.id;
+    ally.hp = ally.maxHp;
+    ally.poisonDps = 0;
+    ally.poisonRemainingMs = 0;
+    ally.poisonDamageRemainder = 0;
+    ally.poisonOwnerId = 0;
+    ally.invulnerabilityRemainingMs = 0;
+    ally.attackState = AttackState::Ready;
+    ally.attackCooldownRemainingMs = 0;
+    ally.moveCooldownRemainingMs = 0;
+    m_allies.push_back(ally);
+}
+
+void GameWorld::handleEnemyDeath(const Unit &enemy, UnitKind killerKind)
+{
+    recordDeathEvent(enemy);
+    const bool killedByPlayer = killerKind == UnitKind::Player;
+    if (killedByPlayer) {
+        awardExperience(enemy.experienceReward);
+    }
+    const bool canReanimate = enemy.kind == UnitKind::NormalEnemy
+        || enemy.kind == UnitKind::EliteEnemy;
+    if (killedByPlayer && canReanimate && m_skills.poisonUnlocked && m_skills.reanimation) {
+        reanimateEnemy(enemy);
+    }
+}
+
 bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction)
 {
     const AttackResult result = CombatSystem::attack(attacker, *enemy);
@@ -995,8 +1036,7 @@ bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, D
         enemy->poisonOwnerId = m_player.id;
     }
     if (result.targetKilled) {
-        recordDeathEvent(*enemy);
-        awardExperience(enemy->experienceReward);
+        handleEnemyDeath(*enemy, attacker.kind);
     }
     return result.targetKilled;
 }
@@ -1025,6 +1065,9 @@ int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
         const int previousHp = attacker.hp;
         attacker.hp = std::max(0, attacker.hp - reflected);
         addScoreForPlayerFactionDamage(Faction::Player, previousHp - attacker.hp);
+        if (previousHp > 0 && attacker.hp == 0) {
+            handleEnemyDeath(attacker, UnitKind::Player);
+        }
         m_skills.retributionReady = false;
         m_skills.retributionCooldownRemainingMs = m_skills.retributionCooldownMs;
         m_player.invulnerabilityRemainingMs = BalanceConfig::retributionInvulnerabilityMs;
@@ -1048,23 +1091,9 @@ void GameWorld::updatePoisons(int deltaMs)
             addScoreForPlayerFactionDamage(Faction::Player, previousHp - enemy->hp);
             enemy->poisonRemainingMs -= activeDelta;
             if (enemy->hp == 0) {
-                if (m_skills.reanimation && enemy->kind == UnitKind::NormalEnemy) {
-                    Unit ally = *enemy;
-                    ally.id = m_nextUnitId++;
-                    ally.kind = UnitKind::Ally;
-                    ally.faction = Faction::Player;
-                    ally.ownerId = m_player.id;
-                    ally.hp = ally.maxHp;
-                    ally.poisonDps = 0;
-                    ally.poisonRemainingMs = 0;
-                    ally.poisonDamageRemainder = 0;
-                    ally.attackState = AttackState::Ready;
-                    ally.attackCooldownRemainingMs = 0;
-                    ally.moveCooldownRemainingMs = 0;
-                    m_allies.push_back(ally);
-                }
-                recordDeathEvent(*enemy);
-                awardExperience(enemy->experienceReward);
+                const UnitKind killerKind = enemy->poisonOwnerId == m_player.id
+                    ? UnitKind::Player : UnitKind::NormalEnemy;
+                handleEnemyDeath(*enemy, killerKind);
                 enemy = m_enemies.erase(enemy);
                 continue;
             }
@@ -1272,8 +1301,24 @@ bool GameWorld::chooseSkillUpgrade(int optionId)
     if (found == m_pendingSkillOptions.end()) {
         return false;
     }
+    if (!found->selectable) {
+        return false;
+    }
 
     applySkillUpgrade(*found);
+    m_pendingSkillOptions.clear();
+    m_upgradeChoicePending = false;
+    return true;
+}
+
+bool GameWorld::skipSkillUpgrade()
+{
+    if (!m_upgradeChoicePending || m_pendingSkillOptions.empty()
+            || !std::all_of(m_pendingSkillOptions.begin(), m_pendingSkillOptions.end(), [](const SkillCard &card) {
+                return card.isEvolution;
+            })) {
+        return false;
+    }
     m_pendingSkillOptions.clear();
     m_upgradeChoicePending = false;
     return true;

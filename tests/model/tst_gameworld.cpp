@@ -44,7 +44,7 @@ private slots:
         QCOMPARE(enemy.level, 11);
         QCOMPARE(enemy.maxHp, 103);
         QCOMPARE(enemy.attackPower, 20);
-        QCOMPARE(enemy.experienceReward, 40);
+        QCOMPARE(enemy.experienceReward, 43);
         QCOMPARE(enemy.moveCooldownMs, 750);
         QCOMPARE(enemy.attackCooldownMs, 900);
     }

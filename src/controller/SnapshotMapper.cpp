@@ -155,6 +155,7 @@ QVariantList SnapshotMapper::skillCards(const GameWorld &world)
         QVariantMap item;
         item[QStringLiteral("id")] = option.id;
         item[QStringLiteral("isEvolution")] = option.isEvolution;
+        item[QStringLiteral("selectable")] = option.selectable;
         switch (option.effect) {
         case CardEffect::UnlockLifesteal: item["title"] = "解锁吸血"; item["description"] = "吸血率 20%"; break;
         case CardEffect::IncreaseLifesteal: item["title"] = "强化吸血"; item["description"] = "吸血率 +5%"; break;

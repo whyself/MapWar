@@ -19,6 +19,7 @@ struct SkillCard
     int id = 0;
     CardEffect effect = CardEffect::UnlockLifesteal;
     bool isEvolution = false;
+    bool selectable = true;
 };
 
 struct PlayerSkillState

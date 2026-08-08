@@ -156,6 +156,13 @@ bool GameController::chooseSkillUpgrade(int optionId)
     return upgraded;
 }
 
+bool GameController::skipSkillUpgrade()
+{
+    const bool skipped = m_world.skipSkillUpgrade();
+    if (skipped) emit stateChanged();
+    return skipped;
+}
+
 QVariantMap GameController::skillStatus() const
 {
     return SnapshotMapper::skillStatus(m_world);

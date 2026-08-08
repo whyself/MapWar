@@ -37,17 +37,19 @@ private slots:
         for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(!card.isEvolution);
     }
 
-    void evolutionsRequireTheirBaseSkills()
+    void evolutionsRemainVisibleButLockedUntilBaseSkillsUnlock()
     {
         PlayerSkillState state;
-        QVERIFY(SkillSystem::evolutionPool(state).empty());
-        state.dashUnlocked = true;
-        QCOMPARE(SkillSystem::evolutionPool(state).size(), std::size_t(1));
-        QCOMPARE(SkillSystem::evolutionPool(state).front().effect, CardEffect::EvolvePiercingLance);
-        state.explosionUnlocked = true;
-        QCOMPARE(SkillSystem::evolutionPool(state).size(), std::size_t(2));
-        state.poisonUnlocked = true;
         QCOMPARE(SkillSystem::evolutionPool(state).size(), std::size_t(3));
+        for (const SkillCard &card : SkillSystem::evolutionPool(state)) QVERIFY(!card.selectable);
+        state.dashUnlocked = true;
+        QCOMPARE(SkillSystem::evolutionPool(state).size(), std::size_t(3));
+        QCOMPARE(SkillSystem::evolutionPool(state).front().effect, CardEffect::EvolvePiercingLance);
+        QVERIFY(SkillSystem::evolutionPool(state).front().selectable);
+        state.explosionUnlocked = true;
+        QVERIFY(SkillSystem::evolutionPool(state)[1].selectable);
+        state.poisonUnlocked = true;
+        QVERIFY(SkillSystem::evolutionPool(state)[2].selectable);
     }
 
     void emptyEvolutionMilestoneDoesNotPauseTheGame()
@@ -60,6 +62,21 @@ private slots:
         QCOMPARE(world.playerLevel(), 10);
         QVERIFY(!world.isUpgradeChoicePending());
         QVERIFY(world.pendingSkillOptions().empty());
+    }
+
+    void lockedEvolutionCannotBeChosenAndMilestoneCanBeSkipped()
+    {
+        GameWorld world(10, 10, 21u);
+        advanceTo(world, 10);
+        QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
+        const auto locked = std::find_if(world.pendingSkillOptions().begin(),
+                                         world.pendingSkillOptions().end(),
+                                         [](const SkillCard &card) { return !card.selectable; });
+        QVERIFY(locked != world.pendingSkillOptions().end());
+        QVERIFY(!world.chooseSkillUpgrade(locked->id));
+        QVERIFY(world.isUpgradeChoicePending());
+        QVERIFY(world.skipSkillUpgrade());
+        QVERIFY(!world.isUpgradeChoicePending());
     }
 
     void evolutionChoicesShrinkFromThreeToTwoToOne()
@@ -220,6 +237,74 @@ private slots:
         QCOMPARE(world.allies().size(), std::size_t(1));
         QCOMPARE(world.allies().front().hp, world.allies().front().maxHp);
         QCOMPARE(world.allies().front().attackPower, inheritedAttack);
+    }
+
+    void anyPlayerKillReanimatesAfterPoisonEvolution()
+    {
+        const auto enableReanimation = [](GameWorld &world) {
+            world.unlockSkillForTesting(CardEffect::UnlockPoison);
+            world.evolveForTesting(EvolutionId::Reanimation);
+        };
+
+        GameWorld direct(10, 10);
+        enableReanimation(direct);
+        direct.setPlayerPosition({2, 2});
+        const int directEnemy = direct.addEnemy({3, 2});
+        direct.enemyByIdForTesting(directEnemy).hp = 1;
+        QVERIFY(direct.tryPlayerAction(Direction::Right));
+        QCOMPARE(direct.allies().size(), std::size_t(1));
+
+        GameWorld explosion(10, 10);
+        enableReanimation(explosion);
+        explosion.unlockSkillForTesting(CardEffect::UnlockExplosion);
+        explosion.setPlayerPosition({2, 2});
+        const int explosionEnemy = explosion.addEnemy({3, 2});
+        explosion.enemyByIdForTesting(explosionEnemy).hp = 1;
+        QVERIFY(explosion.tryPlayerExplosion());
+        QCOMPARE(explosion.allies().size(), std::size_t(1));
+
+        GameWorld dash(10, 5);
+        enableReanimation(dash);
+        dash.unlockSkillForTesting(CardEffect::UnlockDash);
+        dash.setPlayerPosition({2, 2});
+        const int dashEnemy = dash.addEnemy({4, 2});
+        dash.enemyByIdForTesting(dashEnemy).hp = 1;
+        QVERIFY(dash.tryPlayerDash(Direction::Right));
+        QCOMPARE(dash.allies().size(), std::size_t(1));
+
+        GameWorld reflected(10, 10);
+        enableReanimation(reflected);
+        reflected.unlockSkillForTesting(CardEffect::UnlockRetribution);
+        const int reflectedEnemy = reflected.addEnemy({3, 2});
+        reflected.enemyByIdForTesting(reflectedEnemy).hp = 1;
+        reflected.damagePlayerForTesting(reflectedEnemy, 10);
+        QCOMPARE(reflected.allies().size(), std::size_t(1));
+    }
+
+    void elitePlayerKillReanimatesButAllyKillDoesNot()
+    {
+        GameWorld eliteWorld(10, 10);
+        eliteWorld.unlockSkillForTesting(CardEffect::UnlockPoison);
+        eliteWorld.evolveForTesting(EvolutionId::Reanimation);
+        eliteWorld.setPlayerPosition({2, 2});
+        const int eliteId = eliteWorld.addEnemy({3, 2});
+        Unit &elite = eliteWorld.enemyByIdForTesting(eliteId);
+        elite.kind = UnitKind::EliteEnemy;
+        elite.hp = 1;
+        const int inheritedAttack = elite.attackPower;
+        QVERIFY(eliteWorld.tryPlayerAction(Direction::Right));
+        QCOMPARE(eliteWorld.allies().size(), std::size_t(1));
+        QCOMPARE(eliteWorld.allies().front().attackPower, inheritedAttack);
+
+        GameWorld allyWorld(10, 10);
+        allyWorld.unlockSkillForTesting(CardEffect::UnlockPoison);
+        allyWorld.evolveForTesting(EvolutionId::Reanimation);
+        const int allyId = allyWorld.addAllyForTesting({2, 2});
+        const int enemyId = allyWorld.addEnemy({3, 2});
+        allyWorld.enemyByIdForTesting(enemyId).hp = 1;
+        allyWorld.stepAllyAiForTesting(allyId);
+        QCOMPARE(allyWorld.allies().size(), std::size_t(1));
+        QVERIFY(allyWorld.enemies().empty());
     }
 
     void allyTargetsNearestEnemyAndAddsScore()

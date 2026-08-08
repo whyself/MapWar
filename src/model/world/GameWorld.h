@@ -117,6 +117,7 @@ public:
     int upgradeCost(UpgradeType type) const;
     bool tryUpgrade(UpgradeType type);
     bool chooseSkillUpgrade(int optionId);
+    bool skipSkillUpgrade();
 
     void setPlayerPosition(Point position);
     int addEnemy(Point position);
@@ -148,6 +149,8 @@ private:
     void createSkillUpgradeChoices();
     void applySkillUpgrade(const SkillCard &option);
     void addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage);
+    void reanimateEnemy(const Unit &enemy);
+    void handleEnemyDeath(const Unit &enemy, UnitKind killerKind);
     bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
     bool damageBoss(Unit &attacker, Unit &boss, Direction direction);
     int damagePlayer(Unit &attacker, int attemptedDamage);
