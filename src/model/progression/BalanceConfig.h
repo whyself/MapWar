@@ -7,7 +7,7 @@ namespace BalanceConfig {
 constexpr int maxPlayerLevel = 100;
 constexpr int playerInitialHp = 200;
 constexpr int playerHpPerLevel = 15;
-constexpr int playerInitialAttack = 10;
+constexpr int playerInitialAttack = 50;
 constexpr int playerAttackPerLevel = 1;
 constexpr int playerInitialAttackCooldownMs = 220;
 constexpr int playerMinimumAttackCooldownMs = 120;

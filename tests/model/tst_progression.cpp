@@ -40,7 +40,7 @@ private slots:
         }
         QCOMPARE(world.playerLevel(), 100);
         QCOMPARE(world.player().hp, 40);
-        QCOMPARE(world.player().attackPower, 109);
+        QCOMPARE(world.player().attackPower, 149);
         QCOMPARE(world.player().attackCooldownMs, 120);
         QCOMPARE(world.player().moveCooldownMs, 120);
         QCOMPARE(world.playerExperienceToNextLevel(), 0);

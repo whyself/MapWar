@@ -14,9 +14,10 @@ private slots:
         QVERIFY(world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.player().position, Point({3, 2}));
         world.tick(400);
-        const int id = world.addEnemy({4, 2});
+        world.addEnemy({4, 2});
         QVERIFY(world.tryPlayerAction(Direction::Right));
-        QCOMPARE(world.enemyByIdForTesting(id).hp, 25);
+        QVERIFY(world.enemies().empty());
+        QCOMPARE(world.score(), std::int64_t(35));
     }
 
     void normalEnemyPopulationUsesModerateCurve()
