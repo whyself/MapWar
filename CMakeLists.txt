@@ -103,5 +103,6 @@ function(add_mapwar_test target source)
 endfunction()
 
 add_mapwar_test(MapWarWorldTests tests/model/tst_gameworld.cpp)
+add_mapwar_test(MapWarProgressionTests tests/model/tst_progression.cpp)
 add_mapwar_test(MapWarControllerTests tests/controller/tst_gamecontroller.cpp
     ${MAPWAR_CONTROLLER_SOURCES})

@@ -2,11 +2,9 @@
 
 #include "Point.h"
 
-enum class UnitType
-{
-    Player,
-    Enemy
-};
+enum class Faction { Player, Hostile };
+enum class UnitKind { Player, NormalEnemy, Ally, Boss };
+enum class UnitType { Player, Enemy };
 
 enum class AttackState
 {
@@ -18,7 +16,11 @@ enum class AttackState
 struct Unit
 {
     int id = 0;
+    UnitKind kind = UnitKind::NormalEnemy;
     UnitType type = UnitType::Enemy;
+    Faction faction = Faction::Hostile;
+    int ownerId = 0;
+    int footprintSize = 1;
     Point position;
     int hp = 1;
     int maxHp = 1;
@@ -33,8 +35,12 @@ struct Unit
     double lifeStealPercent = 0.0;
     int poisonDps = 0;
     int poisonRemainingMs = 0;
+    int poisonDamageRemainder = 0;
+    int poisonOwnerId = 0;
+    int invulnerabilityRemainingMs = 0;
     AttackState attackState = AttackState::Ready;
 
     static Unit createPlayer(int id, Point position);
     static Unit createEnemy(int id, Point position);
+    static Unit createBoss(int id, Point position, int maxHp);
 };
