@@ -230,13 +230,17 @@ private slots:
         world.evolveForTesting(EvolutionId::Reanimation);
         const int id = world.addEnemy({1, 1});
         Unit &enemy = world.enemyByIdForTesting(id);
+        enemy.level = 11;
+        enemy.maxHp = BalanceConfig::enemyHpAtDifficulty(10);
+        enemy.attackPower = BalanceConfig::enemyAttackAtDifficulty(10);
         enemy.hp = 1;
-        const int inheritedAttack = enemy.attackPower;
         world.applyPoisonForTesting(id, world.player().id, 50, 3000);
         world.tick(1000);
         QCOMPARE(world.allies().size(), std::size_t(1));
         QCOMPARE(world.allies().front().hp, world.allies().front().maxHp);
-        QCOMPARE(world.allies().front().attackPower, inheritedAttack);
+        QCOMPARE(world.allies().front().level, 6);
+        QCOMPARE(world.allies().front().maxHp, BalanceConfig::enemyHpAtDifficulty(5));
+        QCOMPARE(world.allies().front().attackPower, BalanceConfig::enemyAttackAtDifficulty(5));
     }
 
     void anyPlayerKillReanimatesAfterPoisonEvolution()
@@ -290,11 +294,16 @@ private slots:
         const int eliteId = eliteWorld.addEnemy({3, 2});
         Unit &elite = eliteWorld.enemyByIdForTesting(eliteId);
         elite.kind = UnitKind::EliteEnemy;
+        elite.level = 11;
+        elite.maxHp = BalanceConfig::enemyHpAtDifficulty(10);
+        elite.attackPower = BalanceConfig::enemyAttackAtDifficulty(10) * BalanceConfig::eliteAttackMultiplier;
         elite.hp = 1;
-        const int inheritedAttack = elite.attackPower;
         QVERIFY(eliteWorld.tryPlayerAction(Direction::Right));
         QCOMPARE(eliteWorld.allies().size(), std::size_t(1));
-        QCOMPARE(eliteWorld.allies().front().attackPower, inheritedAttack);
+        QCOMPARE(eliteWorld.allies().front().level, 6);
+        QCOMPARE(eliteWorld.allies().front().maxHp, BalanceConfig::enemyHpAtDifficulty(5));
+        QCOMPARE(eliteWorld.allies().front().attackPower,
+                 BalanceConfig::enemyAttackAtDifficulty(5) * BalanceConfig::eliteAttackMultiplier);
 
         GameWorld allyWorld(10, 10);
         allyWorld.unlockSkillForTesting(CardEffect::UnlockPoison);

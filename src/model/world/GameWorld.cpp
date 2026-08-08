@@ -1005,11 +1005,18 @@ void GameWorld::recordDeathEvent(const Unit &unit)
 void GameWorld::reanimateEnemy(const Unit &enemy)
 {
     Unit ally = enemy;
+    const bool wasElite = enemy.kind == UnitKind::EliteEnemy;
+    ally.level = std::max(1, enemy.level - 5);
+    const int reducedDifficulty = ally.level - 1;
+    ally.maxHp = BalanceConfig::enemyHpAtDifficulty(reducedDifficulty);
+    ally.attackPower = BalanceConfig::enemyAttackAtDifficulty(reducedDifficulty);
+    if (wasElite) ally.attackPower *= BalanceConfig::eliteAttackMultiplier;
     ally.id = m_nextUnitId++;
     ally.kind = UnitKind::Ally;
     ally.faction = Faction::Player;
     ally.ownerId = m_player.id;
     ally.hp = ally.maxHp;
+    ally.experienceReward = 0;
     ally.poisonDps = 0;
     ally.poisonRemainingMs = 0;
     ally.poisonDamageRemainder = 0;

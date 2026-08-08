@@ -77,9 +77,9 @@ inline int interpolateCooldown(int level, int initialValue, int minimumValue)
 }
 inline int playerAttackCooldownMs(int level) { return interpolateCooldown(level, playerInitialAttackCooldownMs, playerMinimumAttackCooldownMs); }
 inline int playerMoveCooldownMs(int level) { return interpolateCooldown(level, playerInitialMoveCooldownMs, playerMinimumMoveCooldownMs); }
-inline int enemyHpAtDifficulty(int difficulty) { return enemyInitialHp + 4 * difficulty + difficulty * difficulty / 3; }
-inline int enemyAttackAtDifficulty(int difficulty) { return enemyInitialAttack + difficulty + difficulty * difficulty / 20; }
-inline int enemyExperienceAtDifficulty(int difficulty) { return enemyInitialExperience + 3 * difficulty + difficulty * difficulty / 20; }
+inline int enemyHpAtDifficulty(int difficulty) { return enemyInitialHp + 4 * difficulty + difficulty * difficulty / 2; }
+inline int enemyAttackAtDifficulty(int difficulty) { return enemyInitialAttack + difficulty + difficulty * difficulty / 12; }
+inline int enemyExperienceAtDifficulty(int difficulty) { return enemyInitialExperience + 3 * difficulty + difficulty * difficulty / 15; }
 inline int targetEnemyCount(int elapsedMs) { return std::min(maximumEnemyCount, initialEnemyCount + 3 * (elapsedMs / 15000)); }
 inline int spawnWaveSize(int elapsedMs) { return std::min(10, 5 + elapsedMs / 90000); }
 inline int experienceRequiredForLevel(int level) { return level >= maxPlayerLevel ? 0 : 20 + (level - 1) * 8; }
