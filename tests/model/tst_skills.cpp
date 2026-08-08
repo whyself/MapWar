@@ -1,5 +1,7 @@
 #include <QtTest/QtTest>
 
+#include <algorithm>
+
 #include "model/world/GameWorld.h"
 
 class SkillTest : public QObject
@@ -35,6 +37,12 @@ private slots:
         QCOMPARE(world.playerLevel(), 5);
         QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
         for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(!card.isEvolution);
+        const auto contains = [&](CardEffect effect) {
+            return std::any_of(world.pendingSkillOptions().begin(), world.pendingSkillOptions().end(),
+                               [effect](const SkillCard &card) { return card.effect == effect; });
+        };
+        QVERIFY(contains(CardEffect::UnlockDash));
+        QVERIFY(contains(CardEffect::UnlockExplosion));
     }
 
     void levelTenShowsAllThreeEvolutions()

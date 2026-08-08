@@ -5,7 +5,7 @@
 #include <QRandomGenerator>
 
 GameController::GameController(QObject *parent)
-    : GameController(0xC0FFEEu, parent)
+    : GameController(QRandomGenerator::global()->generate(), parent)
 {
 }
 

@@ -1210,8 +1210,21 @@ void GameWorld::createSkillUpgradeChoices()
     } else {
         auto pool = SkillSystem::basePool(m_skills);
         std::shuffle(pool.begin(), pool.end(), m_rng);
-        const std::size_t count = std::min<std::size_t>(3, pool.size());
-        m_pendingSkillOptions.assign(pool.begin(), pool.begin() + count);
+        const auto takeGuaranteed = [&](CardEffect effect) {
+            const auto card = std::find_if(pool.begin(), pool.end(), [effect](const SkillCard &candidate) {
+                return candidate.effect == effect;
+            });
+            if (card == pool.end()) return;
+            m_pendingSkillOptions.push_back(*card);
+            pool.erase(card);
+        };
+        if (!m_skills.dashUnlocked) takeGuaranteed(CardEffect::UnlockDash);
+        if (!m_skills.explosionUnlocked) takeGuaranteed(CardEffect::UnlockExplosion);
+        while (m_pendingSkillOptions.size() < 3 && !pool.empty()) {
+            m_pendingSkillOptions.push_back(pool.back());
+            pool.pop_back();
+        }
+        std::shuffle(m_pendingSkillOptions.begin(), m_pendingSkillOptions.end(), m_rng);
     }
     for (SkillCard &card : m_pendingSkillOptions) {
         card.id = m_nextSkillOptionId++;

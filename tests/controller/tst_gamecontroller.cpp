@@ -23,7 +23,7 @@ private slots:
 
     void controllerExposesPlayerHudValues()
     {
-        GameController controller;
+        GameController controller(0xC0FFEEu);
         QCOMPARE(controller.playerHp(), 200);
         QCOMPARE(controller.playerMaxHp(), 200);
         QCOMPARE(controller.playerTokens(), 0);
@@ -31,7 +31,7 @@ private slots:
 
     void controllerMovesPlayerAndUpdatesCamera()
     {
-        GameController controller;
+        GameController controller(0xC0FFEEu);
         const int openingCardId = controller.skillUpgradeOptions().front().toMap().value("id").toInt();
         controller.chooseSkillUpgrade(openingCardId);
         const int beforeX = controller.cameraX();
@@ -43,7 +43,7 @@ private slots:
 
     void controllerSeedsReducedInitialEnemyCount()
     {
-        GameController controller;
+        GameController controller(0xC0FFEEu);
         int enemyCount = 0;
         for (const QVariant &entry : controller.visibleUnits()) {
             if (entry.toMap().value("type").toString() == "enemy") {
@@ -55,7 +55,7 @@ private slots:
 
     void controllerUsesLowerStoneDensityNearSpawn()
     {
-        GameController controller;
+        GameController controller(0xC0FFEEu);
         int stoneCount = 0;
         for (const QVariant &entry : controller.visibleTiles(31, 21)) {
             if (entry.toMap().value("type").toString() == "stone") {
@@ -77,7 +77,7 @@ private slots:
 
     void controllerSnapshotsExposeWorldCoordinatesForAnimation()
     {
-        GameController controller;
+        GameController controller(0xC0FFEEu);
         const QVariantMap tile = controller.visibleTiles(1, 1).front().toMap();
         QVERIFY(tile.contains("worldX"));
         QVERIFY(tile.contains("worldY"));
@@ -89,7 +89,7 @@ private slots:
 
     void controllerExposesLatestCombatEventForAttackAnimation()
     {
-        GameController controller;
+        GameController controller(0xC0FFEEu);
         QVERIFY(controller.lastCombatEvent().isEmpty());
         QVERIFY(controller.lastDeathEvent().isEmpty());
 
@@ -104,7 +104,7 @@ private slots:
 
     void controllerExposesProgressionAndSkillStatus()
     {
-        GameController controller;
+        GameController controller(0xC0FFEEu);
         QCOMPARE(controller.playerLevel(), 1);
         QCOMPARE(controller.playerExperience(), 0);
         QVERIFY(controller.playerExperienceToNextLevel() > 0);
