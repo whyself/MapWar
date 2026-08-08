@@ -421,24 +421,29 @@ bool GameWorld::tryPlayerDash(Direction direction)
     }
 
     const Point start = m_player.position;
+    Point cursor = start;
     Point end = start;
     bool hitEnemy = false;
     int enemiesKilled = 0;
-    int enemiesPierced = 0;
     const int baseAttackPower = m_player.attackPower;
 
     int maximumSteps = dashDistance();
     for (int step = 0; step < maximumSteps; ++step) {
-        const Point target = end + offsetFor(direction);
-        if (!m_map.isPassable(target)) {
+        const Point target = cursor + offsetFor(direction);
+        cursor = target;
+        if (target.x < 0 || target.y < 0
+                || target.x >= m_map.width() || target.y >= m_map.height()) {
             break;
         }
+        const bool passable = m_map.isPassable(target);
+        if (!passable && !m_skills.piercingLance) break;
 
         const auto enemyAtTarget = std::find_if(m_enemies.begin(), m_enemies.end(), [target](const Unit &enemy) {
             return enemy.position == target;
         });
+        const bool enemyOnCell = enemyAtTarget != m_enemies.end();
 
-        if (enemyAtTarget != m_enemies.end()) {
+        if (enemyOnCell) {
             hitEnemy = true;
             
             const double currentMultiplier = dashDamageMultiplier();
@@ -450,8 +455,6 @@ bool GameWorld::tryPlayerDash(Direction direction)
             if (enemyAtTarget->hp <= 0 && enemyHpBefore > 0) {
                 enemiesKilled++;
             }
-            enemiesPierced++;
-
             if (m_skills.piercingLance && step == maximumSteps - 1) {
                 ++maximumSteps;
             }
@@ -459,7 +462,6 @@ bool GameWorld::tryPlayerDash(Direction direction)
             if (!m_skills.piercingLance) {
                 break;
             }
-            m_occupancy.erase(keyFor(target));
         }
 
         auto bossAtTarget = std::find_if(m_bosses.begin(), m_bosses.end(), [&](const Unit &boss) {
@@ -470,13 +472,21 @@ bool GameWorld::tryPlayerDash(Direction direction)
             hitEnemy = true;
             m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * dashDamageMultiplier())));
             const bool killed = damageBoss(m_player, *bossAtTarget, direction);
-            if (killed) m_bosses.erase(bossAtTarget);
+            if (killed) {
+                ++enemiesKilled;
+                m_bosses.erase(bossAtTarget);
+            }
             break;
         }
 
-        if (isOccupied(target)) {
+        const bool allyOnCell = std::any_of(m_allies.begin(), m_allies.end(), [target](const Unit &ally) {
+            return ally.hp > 0 && ally.position == target;
+        });
+        if (allyOnCell || enemyOnCell || !passable) {
+            if (m_skills.piercingLance) continue;
             break;
         }
+        if (isOccupied(target)) break;
 
         end = target;
     }
@@ -487,7 +497,9 @@ bool GameWorld::tryPlayerDash(Direction direction)
     }), m_enemies.end());
     m_player.position = end;
 
-    m_skills.dashCooldownRemainingMs = m_skills.dashCooldownMs;
+    const int cooldownRefund = m_skills.piercingLance
+        ? enemiesKilled * (m_skills.dashCooldownMs / 2) : 0;
+    m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownMs - cooldownRefund);
 
     recordDashEvent(start, end, direction, hitEnemy);
     rebuildOccupancy();
@@ -513,6 +525,21 @@ bool GameWorld::tryPlayerExplosion()
         m_skills.artIsExplosion ? m_player.position + Point{0, offsetDistance} : m_player.position,
         m_skills.artIsExplosion ? m_player.position + Point{0, -offsetDistance} : m_player.position,
     };
+
+    if (m_skills.artIsExplosion) {
+        for (const Point &center : centers) {
+            for (int dy = -m_skills.explosionRange; dy <= m_skills.explosionRange; ++dy) {
+                for (int dx = -m_skills.explosionRange; dx <= m_skills.explosionRange; ++dx) {
+                    if (std::abs(dx) + std::abs(dy) > m_skills.explosionRange) continue;
+                    const Point cell{center.x + dx, center.y + dy};
+                    if (cell.x < 0 || cell.y < 0
+                            || cell.x >= m_map.width() || cell.y >= m_map.height()) continue;
+                    if (m_map.tileAt(cell) == TileType::Stone)
+                        m_map.setTile(cell, TileType::Floor);
+                }
+            }
+        }
+    }
 
     for (auto enemy = m_enemies.begin(); enemy != m_enemies.end();) {
         int blastCount = 0;

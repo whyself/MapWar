@@ -223,6 +223,58 @@ private slots:
         QCOMPARE(world.score(), std::int64_t(60));
     }
 
+    void evolvedExplosionDestroysObstaclesInAllBlastAreas()
+    {
+        GameWorld world(24, 24);
+        world.setPlayerPosition({10, 10});
+        world.unlockSkillForTesting(CardEffect::UnlockExplosion);
+        world.evolveForTesting(EvolutionId::ArtIsExplosion);
+        world.map().setTile({11, 10}, TileType::Stone);
+        world.map().setTile({13, 10}, TileType::Stone);
+        world.map().setTile({14, 10}, TileType::Stone);
+
+        QVERIFY(world.tryPlayerExplosion());
+        QCOMPARE(world.map().tileAt({11, 10}), TileType::Floor);
+        QCOMPARE(world.map().tileAt({13, 10}), TileType::Floor);
+        QCOMPARE(world.map().tileAt({14, 10}), TileType::Stone);
+    }
+
+    void piercingLancePassesAlliesAndStoneWithoutHarmingThem()
+    {
+        GameWorld world(30, 5);
+        world.setPlayerPosition({2, 2});
+        world.unlockSkillForTesting(CardEffect::UnlockDash);
+        world.evolveForTesting(EvolutionId::PiercingLance);
+        world.player().attackPower = 10;
+        const int allyId = world.addAllyForTesting({5, 2});
+        world.allyByIdForTesting(allyId).maxHp = world.allyByIdForTesting(allyId).hp = 100;
+        world.map().setTile({7, 2}, TileType::Stone);
+        const int enemyId = world.addEnemy({12, 2});
+        world.enemyByIdForTesting(enemyId).hp = 1;
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+        QCOMPARE(world.player().position, Point({13, 2}));
+        QCOMPARE(world.allyByIdForTesting(allyId).hp, 100);
+        QCOMPARE(world.map().tileAt({7, 2}), TileType::Stone);
+        QCOMPARE(world.dashCooldownRemainingMs(), BalanceConfig::dashInitialCooldownMs / 2);
+    }
+
+    void piercingLanceRefundsFiftyPercentCooldownPerKill()
+    {
+        GameWorld world(30, 5);
+        world.setPlayerPosition({2, 2});
+        world.unlockSkillForTesting(CardEffect::UnlockDash);
+        world.evolveForTesting(EvolutionId::PiercingLance);
+        world.player().attackPower = 10;
+        const int first = world.addEnemy({11, 2});
+        const int second = world.addEnemy({12, 2});
+        world.enemyByIdForTesting(first).hp = 1;
+        world.enemyByIdForTesting(second).hp = 1;
+
+        QVERIFY(world.tryPlayerDash(Direction::Right));
+        QCOMPARE(world.dashCooldownRemainingMs(), 0);
+    }
+
     void poisonKillCreatesInheritedAlly()
     {
         GameWorld world(10, 10);
