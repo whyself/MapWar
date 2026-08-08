@@ -90,6 +90,7 @@ void GameWorld::addTokensForTesting(int tokens)
 void GameWorld::addExperienceForTesting(int experience)
 {
     awardExperience(experience);
+    flushPendingEliteWaves();
 }
 
 int GameWorld::playerLevel() const
@@ -237,6 +238,7 @@ Unit &GameWorld::enemyByIdForTesting(int id)
 void GameWorld::damagePlayerForTesting(int enemyId, int damage)
 {
     damagePlayer(enemyByIdForTesting(enemyId), damage);
+    flushPendingEliteWaves();
 }
 
 void GameWorld::applyPoisonForTesting(int enemyId, int ownerId, int dps, int durationMs)
@@ -318,7 +320,11 @@ void GameWorld::damageBossForTesting(int id, int, int damage)
     m_bosses.erase(std::remove_if(m_bosses.begin(), m_bosses.end(), [](const Unit &u) { return u.hp <= 0; }), m_bosses.end());
     rebuildOccupancy();
 }
-void GameWorld::evaluateLevelMilestonesForTesting() { spawnBossForReachedLevel(); }
+void GameWorld::evaluateLevelMilestonesForTesting()
+{
+    spawnBossForReachedLevel();
+    flushPendingEliteWaves();
+}
 
 int GameWorld::upgradeLevel(UpgradeType type) const
 {
@@ -377,6 +383,7 @@ bool GameWorld::tryPlayerAction(Direction direction)
             m_enemies.erase(enemyAtTarget);
             rebuildOccupancy();
         }
+        flushPendingEliteWaves();
         return true;
     }
 
@@ -484,6 +491,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
 
     recordDashEvent(start, end, direction, hitEnemy);
     rebuildOccupancy();
+    flushPendingEliteWaves();
     return true;
 }
 
@@ -553,6 +561,7 @@ bool GameWorld::tryPlayerExplosion()
     m_player.attackPower = baseAttackPower;
     m_skills.explosionCooldownRemainingMs = m_skills.explosionCooldownMs;
     rebuildOccupancy();
+    flushPendingEliteWaves();
     (void)hitAny;
     return true;
 }
@@ -663,6 +672,7 @@ void GameWorld::tick(int deltaMs)
         rebuildOccupancy();
     }
     updateEnemySpawning(deltaMs);
+    flushPendingEliteWaves();
 }
 
 std::optional<int> GameWorld::unitAt(Point position) const
@@ -941,7 +951,7 @@ bool GameWorld::spawnBoss(int maxHp)
             }
             if (valid) {
                 addBossForTesting(center, maxHp);
-                spawnEliteWave(center);
+                m_pendingEliteWaveCenters.push_back(center);
                 return true;
             }
         }
@@ -1222,6 +1232,16 @@ void GameWorld::spawnEliteWave(Point bossCenter)
         }
     }
     rebuildOccupancy();
+}
+
+void GameWorld::flushPendingEliteWaves()
+{
+    if (m_pendingEliteWaveCenters.empty()) return;
+    const std::vector<Point> centers = std::move(m_pendingEliteWaveCenters);
+    m_pendingEliteWaveCenters.clear();
+    for (Point center : centers) {
+        spawnEliteWave(center);
+    }
 }
 
 void GameWorld::awardExperience(int amount)

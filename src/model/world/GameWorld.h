@@ -144,6 +144,7 @@ private:
     Unit createScaledEnemy(int id, Point position) const;
     Unit createEliteEnemy(int id, Point position) const;
     void spawnEliteWave(Point bossCenter);
+    void flushPendingEliteWaves();
     void awardExperience(int amount);
     void applyLevelUp();
     void createSkillUpgradeChoices();
@@ -171,6 +172,7 @@ private:
     std::vector<Unit> m_allies;
     std::vector<Unit> m_bosses;
     std::vector<CrossTelegraph> m_crossTelegraphs;
+    std::vector<Point> m_pendingEliteWaveCenters;
     bool m_level50BossSpawned = false;
     bool m_level100BossSpawned = false;
     std::mt19937 m_rng;

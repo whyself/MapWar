@@ -10,8 +10,15 @@ private:
     static void advanceTo(GameWorld &world, int level)
     {
         while (world.playerLevel() < level) {
-            if (world.isUpgradeChoicePending())
-                world.chooseSkillUpgrade(world.pendingSkillOptions().front().id);
+            if (world.isUpgradeChoicePending()) {
+                const auto selectable = std::find_if(world.pendingSkillOptions().begin(),
+                                                      world.pendingSkillOptions().end(),
+                                                      [](const SkillCard &card) { return card.selectable; });
+                if (selectable != world.pendingSkillOptions().end())
+                    world.chooseSkillUpgrade(selectable->id);
+                else
+                    world.skipSkillUpgrade();
+            }
             world.addExperienceForTesting(world.playerExperienceToNextLevel() - world.playerExperience());
         }
     }
@@ -42,6 +49,23 @@ private slots:
         advanceTo(world, 100);
         QCOMPARE(world.bosses().size(), std::size_t(2));
         QCOMPARE(world.bosses().back().maxHp, 50000);
+    }
+
+    void killThatReachesBossLevelSafelyFlushesTenElites()
+    {
+        GameWorld world(80, 80, 42u);
+        advanceTo(world, 49);
+        world.addExperienceForTesting(world.playerExperienceToNextLevel() - world.playerExperience() - 1);
+        world.setPlayerPosition({40, 40});
+        const int enemyId = world.addEnemy({41, 40});
+        world.enemyByIdForTesting(enemyId).hp = 1;
+
+        QVERIFY(world.tryPlayerAction(Direction::Right));
+        QCOMPARE(world.playerLevel(), 50);
+        QCOMPARE(world.bosses().size(), std::size_t(1));
+        QCOMPARE(std::count_if(world.enemies().begin(), world.enemies().end(), [](const Unit &unit) {
+            return unit.kind == UnitKind::EliteEnemy;
+        }), BalanceConfig::eliteWaveSize);
     }
 
     void bossOccupiesNineCellsAndCrushesStone()
