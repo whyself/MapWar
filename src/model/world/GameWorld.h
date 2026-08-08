@@ -102,6 +102,7 @@ public:
 
     void setPlayerPosition(Point position);
     int addEnemy(Point position);
+    void initializeEncounter();
     bool tryPlayerAction(Direction direction);
     bool tryPlayerDash(Direction direction);
     bool tryPlayerExplosion();
@@ -166,7 +167,7 @@ private:
     bool m_upgradeChoicePending = false;
     int m_nextSkillOptionId = 1;
     int m_elapsedMs = 0;
-    int m_spawnCooldownRemainingMs = 2500;
+    int m_spawnCooldownRemainingMs = 5000;
     int m_spawnCursor = 0;
     PlayerSkillState m_skills;
     std::vector<SkillCard> m_pendingSkillOptions;

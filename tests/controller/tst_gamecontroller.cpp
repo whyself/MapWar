@@ -38,7 +38,7 @@ private slots:
         QVERIFY(controller.cameraX() > beforeX);
     }
 
-    void controllerSeedsMoreEnemiesForPrototypePressure()
+    void controllerSeedsReducedInitialEnemyCount()
     {
         GameController controller;
         int enemyCount = 0;
@@ -47,7 +47,7 @@ private slots:
                 ++enemyCount;
             }
         }
-        QVERIFY(enemyCount >= 24);
+        QCOMPARE(enemyCount, 12);
     }
 
     void controllerUsesLowerStoneDensityNearSpawn()

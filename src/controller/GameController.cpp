@@ -244,39 +244,5 @@ void GameController::seedPrototypeWorld()
         }
     }
 
-    const QList<Point> enemySpawns = {
-        {spawn.x + 8, spawn.y},
-        {spawn.x - 7, spawn.y + 4},
-        {spawn.x + 5, spawn.y - 6},
-        {spawn.x - 5, spawn.y - 5},
-        {spawn.x + 10, spawn.y + 3},
-        {spawn.x - 9, spawn.y - 2},
-        {spawn.x + 3, spawn.y + 8},
-        {spawn.x - 2, spawn.y + 9},
-        {spawn.x + 11, spawn.y - 5},
-        {spawn.x - 11, spawn.y + 5},
-        {spawn.x + 12, spawn.y + 7},
-        {spawn.x - 12, spawn.y - 7},
-        {spawn.x + 7, spawn.y + 11},
-        {spawn.x - 7, spawn.y - 11},
-        {spawn.x + 13, spawn.y - 1},
-        {spawn.x - 13, spawn.y + 1},
-        {spawn.x + 1, spawn.y + 13},
-        {spawn.x - 1, spawn.y - 13},
-        {spawn.x + 14, spawn.y + 4},
-        {spawn.x - 14, spawn.y - 4},
-        {spawn.x + 4, spawn.y - 14},
-        {spawn.x - 4, spawn.y + 14},
-        {spawn.x + 15, spawn.y - 8},
-        {spawn.x - 15, spawn.y + 8},
-        {spawn.x + 8, spawn.y + 15},
-        {spawn.x - 8, spawn.y - 15},
-        {spawn.x + 16, spawn.y + 10},
-        {spawn.x - 16, spawn.y - 10},
-    };
-
-    for (const Point &point : enemySpawns) {
-        map.setTile(point, TileType::Floor);
-        m_world.addEnemy(point);
-    }
+    m_world.initializeEncounter();
 }

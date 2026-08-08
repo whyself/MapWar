@@ -588,6 +588,26 @@ void GameWorld::rebuildOccupancy()
     }
 }
 
+void GameWorld::initializeEncounter()
+{
+    static constexpr std::array<Point, 12> directions = {
+        Point{1, 0}, Point{1, 1}, Point{0, 1}, Point{-1, 1},
+        Point{-1, 0}, Point{-1, -1}, Point{0, -1}, Point{1, -1},
+        Point{2, 1}, Point{-2, 1}, Point{-2, -1}, Point{2, -1}
+    };
+    for (int i = 0; i < BalanceConfig::initialEnemyCount; ++i) {
+        const int radius = BalanceConfig::spawnMinDistance
+            + i % (BalanceConfig::spawnMaxDistance - BalanceConfig::spawnMinDistance + 1);
+        const Point direction = directions[static_cast<std::size_t>(i)];
+        Point candidate{m_player.position.x + direction.x * radius,
+                        m_player.position.y + direction.y * radius};
+        candidate.x = std::clamp(candidate.x, 0, m_map.width() - 1);
+        candidate.y = std::clamp(candidate.y, 0, m_map.height() - 1);
+        m_map.setTile(candidate, TileType::Floor);
+        if (!isOccupied(candidate)) addEnemy(candidate);
+    }
+}
+
 void GameWorld::updateAllies(int deltaMs)
 {
     for (Unit &ally : m_allies) {
@@ -739,14 +759,14 @@ void GameWorld::updateEnemySpawning(int deltaMs)
     m_spawnCooldownRemainingMs -= deltaMs;
     while (m_spawnCooldownRemainingMs <= 0) {
         spawnEnemyWave();
-        m_spawnCooldownRemainingMs += 2500;
+        m_spawnCooldownRemainingMs += BalanceConfig::spawnIntervalMs;
     }
 }
 
 void GameWorld::spawnEnemyWave()
 {
-    const int targetEnemyCount = std::min(420, (28 + m_elapsedMs / 4000) * 3);
-    const int waveSize = std::min(30, (5 + m_elapsedMs / 15000) * 3);
+    const int targetEnemyCount = BalanceConfig::targetEnemyCount(m_elapsedMs);
+    const int waveSize = BalanceConfig::spawnWaveSize(m_elapsedMs);
     for (int i = 0; i < waveSize && static_cast<int>(m_enemies.size()) < targetEnemyCount; ++i) {
         spawnScaledEnemy();
     }
@@ -754,8 +774,8 @@ void GameWorld::spawnEnemyWave()
 
 bool GameWorld::spawnScaledEnemy()
 {
-    constexpr int minDistance = 14;
-    constexpr int maxDistance = 18;
+    constexpr int minDistance = BalanceConfig::spawnMinDistance;
+    constexpr int maxDistance = BalanceConfig::spawnMaxDistance;
     constexpr std::array<Point, 8> directions = {
         Point{1, 0},
         Point{1, 1},
@@ -790,14 +810,14 @@ bool GameWorld::spawnScaledEnemy()
 Unit GameWorld::createScaledEnemy(int id, Point position) const
 {
     Unit enemy = Unit::createEnemy(id, position);
-    const int difficultyLevel = m_elapsedMs / 30000;
+    const int difficultyLevel = m_elapsedMs / BalanceConfig::enemyDifficultyStepMs;
     enemy.level = 1 + difficultyLevel;
-    enemy.maxHp += difficultyLevel * 7;
+    enemy.maxHp = BalanceConfig::enemyInitialHp + difficultyLevel * BalanceConfig::enemyHpPerDifficulty;
     enemy.hp = enemy.maxHp;
-    enemy.attackPower += difficultyLevel * 2;
-    enemy.experienceReward = 6 + difficultyLevel * 3;
-    enemy.moveCooldownMs = std::max(260, enemy.moveCooldownMs - difficultyLevel * 20);
-    enemy.attackCooldownMs = std::max(500, enemy.attackCooldownMs - difficultyLevel * 20);
+    enemy.attackPower = BalanceConfig::enemyInitialAttack + difficultyLevel * BalanceConfig::enemyAttackPerDifficulty;
+    enemy.experienceReward = BalanceConfig::enemyInitialExperience + difficultyLevel * BalanceConfig::enemyExperiencePerDifficulty;
+    enemy.moveCooldownMs = BalanceConfig::enemyMoveCooldownMs;
+    enemy.attackCooldownMs = BalanceConfig::enemyAttackCooldownMs;
     return enemy;
 }
 
