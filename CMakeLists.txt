@@ -12,6 +12,7 @@ set(MAPWAR_MODEL_SOURCES
     src/model/core/TileMap.cpp
     src/model/core/Unit.cpp
     src/model/combat/CombatSystem.cpp
+    src/model/progression/SkillSystem.cpp
     src/model/ai/EnemyAiSystem.cpp
     src/model/world/GameWorld.cpp
 )
@@ -104,5 +105,6 @@ endfunction()
 
 add_mapwar_test(MapWarWorldTests tests/model/tst_gameworld.cpp)
 add_mapwar_test(MapWarProgressionTests tests/model/tst_progression.cpp)
+add_mapwar_test(MapWarSkillTests tests/model/tst_skills.cpp)
 add_mapwar_test(MapWarControllerTests tests/controller/tst_gamecontroller.cpp
     ${MAPWAR_CONTROLLER_SOURCES})

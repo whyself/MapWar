@@ -22,9 +22,10 @@ int experienceRequiredForLevel(int level)
 }
 }
 
-GameWorld::GameWorld(int width, int height)
+GameWorld::GameWorld(int width, int height, std::uint32_t randomSeed)
     : m_map(width, height)
     , m_player(Unit::createPlayer(1, {width / 2, height / 2}))
+    , m_rng(randomSeed)
 {
     rebuildOccupancy();
 }
@@ -101,67 +102,67 @@ bool GameWorld::isUpgradeChoicePending() const
 
 int GameWorld::dashCooldownMs() const
 {
-    return m_dashCooldownMs;
+    return m_skills.dashCooldownMs;
 }
 
 int GameWorld::dashCooldownRemainingMs() const
 {
-    return m_dashCooldownRemainingMs;
+    return m_skills.dashCooldownRemainingMs;
 }
 
 int GameWorld::dashDistance() const
 {
-    return m_dashDistance;
+    return m_skills.piercingLance ? BalanceConfig::piercingLanceDistance : BalanceConfig::dashDistance;
 }
 
 double GameWorld::dashDamageMultiplier() const
 {
-    return m_dashDamageMultiplier;
+    return m_skills.piercingLance ? BalanceConfig::piercingLanceMultiplier : BalanceConfig::dashMultiplier;
 }
 
 int GameWorld::explosionCooldownMs() const
 {
-    return m_explosionCooldownMs;
+    return m_skills.explosionCooldownMs;
 }
 
 int GameWorld::explosionCooldownRemainingMs() const
 {
-    return m_explosionCooldownRemainingMs;
+    return m_skills.explosionCooldownRemainingMs;
 }
 
 int GameWorld::explosionRange() const
 {
-    return m_explosionRange;
+    return m_skills.explosionRange;
 }
 
 double GameWorld::explosionDamageMultiplier() const
 {
-    return m_explosionDamageMultiplier;
+    return m_skills.artIsExplosion ? BalanceConfig::evolvedExplosionMultiplier : BalanceConfig::explosionMultiplier;
 }
 
 double GameWorld::lifeStealPercent() const
 {
-    return m_player.lifeStealPercent;
+    return m_skills.lifestealPercent / 100.0;
 }
 
 double GameWorld::thornsPercent() const
 {
-    return m_thornsPercent;
+    return m_skills.retributionPercent / 100.0;
 }
 
 int GameWorld::poisonDamagePerSecond() const
 {
-    return m_poisonDamagePerSecond;
+    return m_skills.poisonDps;
 }
 
 bool GameWorld::hasAdvancedExplosion() const
 {
-    return m_explosionAdvanced;
+    return m_skills.artIsExplosion;
 }
 
 bool GameWorld::hasAdvancedDash() const
 {
-    return m_dashPierces;
+    return m_skills.piercingLance;
 }
 
 bool GameWorld::hasDashResetOnKill() const
@@ -174,14 +175,34 @@ bool GameWorld::hasExplosionCoreAmplified() const
     return m_explosionCoreAmplified;
 }
 
-const std::vector<SkillUpgradeOption> &GameWorld::pendingSkillOptions() const
+const PlayerSkillState &GameWorld::skills() const
+{
+    return m_skills;
+}
+
+const std::vector<SkillCard> &GameWorld::pendingSkillOptions() const
 {
     return m_pendingSkillOptions;
 }
 
 void GameWorld::addPoisonDamageForTesting(int damagePerSecond)
 {
-    m_poisonDamagePerSecond = std::max(m_poisonDamagePerSecond, damagePerSecond);
+    m_skills.poisonUnlocked = true;
+    m_skills.poisonDps = std::max(m_skills.poisonDps, damagePerSecond);
+}
+
+void GameWorld::unlockSkillForTesting(CardEffect effect)
+{
+    SkillSystem::apply(m_skills, effect);
+}
+
+void GameWorld::evolveForTesting(EvolutionId evolution)
+{
+    switch (evolution) {
+    case EvolutionId::PiercingLance: SkillSystem::apply(m_skills, CardEffect::EvolvePiercingLance); break;
+    case EvolutionId::ArtIsExplosion: SkillSystem::apply(m_skills, CardEffect::EvolveArtIsExplosion); break;
+    case EvolutionId::Reanimation: SkillSystem::apply(m_skills, CardEffect::EvolveReanimation); break;
+    }
 }
 
 int GameWorld::upgradeLevel(UpgradeType type) const
@@ -259,7 +280,8 @@ bool GameWorld::tryPlayerAction(Direction direction)
 
 bool GameWorld::tryPlayerDash(Direction direction)
 {
-    if (m_playerDead || m_upgradeChoicePending || m_dashCooldownRemainingMs > 0) {
+    if (m_playerDead || m_upgradeChoicePending || !m_skills.dashUnlocked
+            || m_skills.dashCooldownRemainingMs > 0) {
         return false;
     }
 
@@ -270,7 +292,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
     int enemiesPierced = 0;
     const int baseAttackPower = m_player.attackPower;
 
-    for (int step = 0; step < m_dashDistance; ++step) {
+    for (int step = 0; step < dashDistance(); ++step) {
         const Point target = end + offsetFor(direction);
         if (!m_map.isPassable(target)) {
             break;
@@ -283,10 +305,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
         if (enemyAtTarget != m_enemies.end()) {
             hitEnemy = true;
             
-            double currentMultiplier = m_dashDamageMultiplier;
-            if (m_dashPierces) {
-                currentMultiplier += enemiesPierced * 0.5;
-            }
+            const double currentMultiplier = dashDamageMultiplier();
             m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * currentMultiplier)));
 
             const int enemyHpBefore = enemyAtTarget->hp;
@@ -297,7 +316,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
             }
             enemiesPierced++;
 
-            if (!m_dashPierces) {
+            if (!m_skills.piercingLance) {
                 break;
             }
             m_occupancy.erase(keyFor(target));
@@ -316,13 +335,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
     }), m_enemies.end());
     m_player.position = end;
 
-    if (enemiesKilled > 0 && m_dashResetOnKill) {
-        m_dashCooldownRemainingMs = 0;
-    } else if (enemiesKilled > 0 && m_dashPierces) {
-        m_dashCooldownRemainingMs = m_dashCooldownMs / 2;
-    } else {
-        m_dashCooldownRemainingMs = m_dashCooldownMs;
-    }
+    m_skills.dashCooldownRemainingMs = m_skills.dashCooldownMs;
 
     recordDashEvent(start, end, direction, hitEnemy);
     rebuildOccupancy();
@@ -331,39 +344,34 @@ bool GameWorld::tryPlayerDash(Direction direction)
 
 bool GameWorld::tryPlayerExplosion()
 {
-    if (m_playerDead || m_upgradeChoicePending || m_explosionCooldownRemainingMs > 0) {
+    if (m_playerDead || m_upgradeChoicePending || !m_skills.explosionUnlocked
+            || m_skills.explosionCooldownRemainingMs > 0) {
         return false;
     }
 
     bool hitAny = false;
     const int baseAttackPower = m_player.attackPower;
 
-    const int offsetDistance = m_explosionRange + 1;
+    const int offsetDistance = m_skills.explosionRange + 1;
     const std::array<Point, 5> centers = {
         m_player.position,
-        m_explosionAdvanced ? m_player.position + Point{offsetDistance, 0} : m_player.position,
-        m_explosionAdvanced ? m_player.position + Point{-offsetDistance, 0} : m_player.position,
-        m_explosionAdvanced ? m_player.position + Point{0, offsetDistance} : m_player.position,
-        m_explosionAdvanced ? m_player.position + Point{0, -offsetDistance} : m_player.position,
+        m_skills.artIsExplosion ? m_player.position + Point{offsetDistance, 0} : m_player.position,
+        m_skills.artIsExplosion ? m_player.position + Point{-offsetDistance, 0} : m_player.position,
+        m_skills.artIsExplosion ? m_player.position + Point{0, offsetDistance} : m_player.position,
+        m_skills.artIsExplosion ? m_player.position + Point{0, -offsetDistance} : m_player.position,
     };
 
     for (auto enemy = m_enemies.begin(); enemy != m_enemies.end();) {
         int blastCount = 0;
         for (const Point &center : centers) {
             const int distance = std::abs(enemy->position.x - center.x) + std::abs(enemy->position.y - center.y);
-            if (distance <= m_explosionRange) {
+            if (distance <= m_skills.explosionRange) {
                 blastCount++;
             }
         }
         
         if (blastCount > 0) {
-            double totalMultiplier = m_explosionDamageMultiplier * blastCount;
-            if (m_explosionCoreAmplified) {
-                const int distToCore = std::abs(enemy->position.x - m_player.position.x) + std::abs(enemy->position.y - m_player.position.y);
-                if (distToCore <= m_explosionRange) {
-                    totalMultiplier += 1.0;
-                }
-            }
+            const double totalMultiplier = explosionDamageMultiplier();
             m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * totalMultiplier)));
 
             Direction direction = Direction::Right;
@@ -380,7 +388,7 @@ bool GameWorld::tryPlayerExplosion()
     }
 
     m_player.attackPower = baseAttackPower;
-    m_explosionCooldownRemainingMs = m_explosionCooldownMs;
+    m_skills.explosionCooldownRemainingMs = m_skills.explosionCooldownMs;
     rebuildOccupancy();
     (void)hitAny;
     return true;
@@ -390,15 +398,15 @@ void GameWorld::tick(int deltaMs)
 {
     if (m_playerDead || m_upgradeChoicePending) {
         reduceCooldowns(m_player, deltaMs);
-        m_dashCooldownRemainingMs = std::max(0, m_dashCooldownRemainingMs - deltaMs);
-        m_explosionCooldownRemainingMs = std::max(0, m_explosionCooldownRemainingMs - deltaMs);
+        m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownRemainingMs - deltaMs);
+        m_skills.explosionCooldownRemainingMs = std::max(0, m_skills.explosionCooldownRemainingMs - deltaMs);
         return;
     }
 
     m_elapsedMs += deltaMs;
     reduceCooldowns(m_player, deltaMs);
-    m_dashCooldownRemainingMs = std::max(0, m_dashCooldownRemainingMs - deltaMs);
-    m_explosionCooldownRemainingMs = std::max(0, m_explosionCooldownRemainingMs - deltaMs);
+    m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownRemainingMs - deltaMs);
+    m_skills.explosionCooldownRemainingMs = std::max(0, m_skills.explosionCooldownRemainingMs - deltaMs);
     updatePoisons(deltaMs);
     for (Unit &enemy : m_enemies) {
         reduceCooldowns(enemy, deltaMs);
@@ -548,9 +556,10 @@ bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, D
     const AttackResult result = CombatSystem::attack(attacker, *enemy);
     addScoreForPlayerFactionDamage(attacker.faction, result.damageDealt);
     recordCombatEvent(attacker, *enemy, direction);
-    if (m_poisonDamagePerSecond > 0 && result.damageDealt > 0) {
-        enemy->poisonDps = std::max(enemy->poisonDps, m_poisonDamagePerSecond);
-        enemy->poisonRemainingMs = std::max(enemy->poisonRemainingMs, 3000);
+    if (m_skills.poisonUnlocked && result.damageDealt > 0) {
+        enemy->poisonDps = m_skills.poisonDps;
+        enemy->poisonRemainingMs = BalanceConfig::poisonDurationMs;
+        enemy->poisonOwnerId = m_player.id;
     }
     if (result.targetKilled) {
         recordDeathEvent(*enemy);
@@ -693,57 +702,23 @@ void GameWorld::addScoreForPlayerFactionDamage(Faction sourceFaction, int actual
 void GameWorld::createSkillUpgradeChoices()
 {
     m_pendingSkillOptions.clear();
-    static std::mt19937 rng(std::random_device{}());
-
-    if (m_playerLevel % 20 == 0) {
-        SkillUpgradeOption firstOption;
-        firstOption.id = m_nextSkillOptionId++;
-        firstOption.type = SkillUpgradeType::Dash;
-        firstOption.amount = m_dashPierces ? 2 : 1;
-
-        SkillUpgradeOption secondOption;
-        secondOption.id = m_nextSkillOptionId++;
-        secondOption.type = SkillUpgradeType::Explosion;
-        secondOption.amount = m_explosionAdvanced ? 2 : 1;
-
-        if (std::uniform_int_distribution<int>(0, 1)(rng) == 1) {
-            std::swap(firstOption, secondOption);
-        }
-
-        m_pendingSkillOptions.push_back(firstOption);
-        m_pendingSkillOptions.push_back(secondOption);
+    if (m_playerLevel == 10 || m_playerLevel == 30 || m_playerLevel == 60) {
+        m_pendingSkillOptions = SkillSystem::evolutionPool(m_skills);
     } else {
-        std::vector<SkillUpgradeType> pool = {
-            SkillUpgradeType::LifeSteal,
-            SkillUpgradeType::Thorns,
-            SkillUpgradeType::Poison
-        };
-        if (!m_dashPierces) {
-            pool.push_back(SkillUpgradeType::Dash);
-        }
-        if (!m_explosionAdvanced) {
-            pool.push_back(SkillUpgradeType::Explosion);
-        }
-
-        std::shuffle(pool.begin(), pool.end(), rng);
-        
-        SkillUpgradeType first = pool[0];
-        SkillUpgradeType second = pool[1];
-
-        if (std::uniform_int_distribution<int>(0, 1)(rng) == 1) {
-            std::swap(first, second);
-        }
-
-        m_pendingSkillOptions.push_back({m_nextSkillOptionId++, first, 1});
-        m_pendingSkillOptions.push_back({m_nextSkillOptionId++, second, 1});
+        auto pool = SkillSystem::basePool(m_skills);
+        std::shuffle(pool.begin(), pool.end(), m_rng);
+        const std::size_t count = std::min<std::size_t>(3, pool.size());
+        m_pendingSkillOptions.assign(pool.begin(), pool.begin() + count);
     }
-
+    for (SkillCard &card : m_pendingSkillOptions) {
+        card.id = m_nextSkillOptionId++;
+    }
     m_upgradeChoicePending = true;
 }
 
 bool GameWorld::chooseSkillUpgrade(int optionId)
 {
-    const auto found = std::find_if(m_pendingSkillOptions.begin(), m_pendingSkillOptions.end(), [optionId](const SkillUpgradeOption &option) {
+    const auto found = std::find_if(m_pendingSkillOptions.begin(), m_pendingSkillOptions.end(), [optionId](const SkillCard &option) {
         return option.id == optionId;
     });
     if (found == m_pendingSkillOptions.end()) {
@@ -756,49 +731,10 @@ bool GameWorld::chooseSkillUpgrade(int optionId)
     return true;
 }
 
-void GameWorld::applySkillUpgrade(const SkillUpgradeOption &option)
+void GameWorld::applySkillUpgrade(const SkillCard &option)
 {
-    switch (option.type) {
-    case SkillUpgradeType::LifeSteal:
-        m_player.lifeStealPercent = std::min(1.00, m_player.lifeStealPercent + 0.20);
-        break;
-    case SkillUpgradeType::Dash:
-        if (option.amount == 2) {
-            m_dashDistance = std::min(10, m_dashDistance + 1);
-            m_dashResetOnKill = true;
-        } else {
-            m_dashCooldownMs = std::max(200, m_dashCooldownMs - 300);
-            if (!m_dashPierces && m_playerLevel % 20 == 0) {
-                m_dashPierces = true;
-            } else if (m_dashDistance < 9) {
-                ++m_dashDistance;
-            } else {
-                m_dashDamageMultiplier = std::min(5.0, m_dashDamageMultiplier + 0.50);
-            }
-        }
-        break;
-    case SkillUpgradeType::Explosion:
-        if (option.amount == 2) {
-            m_explosionRange = std::min(4, m_explosionRange + 1);
-            m_explosionCoreAmplified = true;
-        } else {
-            m_explosionCooldownMs = std::max(800, m_explosionCooldownMs - 500);
-            if (!m_explosionAdvanced && m_playerLevel % 20 == 0) {
-                m_explosionAdvanced = true;
-            } else if (m_explosionRange < 3) {
-                ++m_explosionRange;
-            } else {
-                m_explosionDamageMultiplier = std::min(5.0, m_explosionDamageMultiplier + 0.60);
-            }
-        }
-        break;
-    case SkillUpgradeType::Thorns:
-        m_thornsPercent = std::min(2.00, m_thornsPercent + 0.40);
-        break;
-    case SkillUpgradeType::Poison:
-        m_poisonDamagePerSecond = std::min(150, m_poisonDamagePerSecond + 25);
-        break;
-    }
+    SkillSystem::apply(m_skills, option.effect);
+    m_player.lifeStealPercent = m_skills.lifestealPercent / 100.0;
 }
 
 void GameWorld::reduceCooldowns(Unit &unit, int deltaMs)

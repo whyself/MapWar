@@ -3,12 +3,14 @@
 #include <map>
 #include <cstdint>
 #include <optional>
+#include <random>
 #include <utility>
 #include <vector>
 
 #include "model/core/Direction.h"
 #include "model/core/TileMap.h"
 #include "model/core/Unit.h"
+#include "model/progression/SkillSystem.h"
 
 struct CombatEvent
 {
@@ -47,26 +49,10 @@ enum class UpgradeType
     DashCooldown
 };
 
-enum class SkillUpgradeType
-{
-    LifeSteal,
-    Dash,
-    Explosion,
-    Thorns,
-    Poison
-};
-
-struct SkillUpgradeOption
-{
-    int id = 0;
-    SkillUpgradeType type = SkillUpgradeType::LifeSteal;
-    int amount = 1;
-};
-
 class GameWorld
 {
 public:
-    GameWorld(int width, int height);
+    explicit GameWorld(int width, int height, std::uint32_t randomSeed = std::random_device{}());
 
     TileMap &map();
     const TileMap &map() const;
@@ -97,7 +83,10 @@ public:
     bool hasAdvancedDash() const;
     bool hasDashResetOnKill() const;
     bool hasExplosionCoreAmplified() const;
-    const std::vector<SkillUpgradeOption> &pendingSkillOptions() const;
+    const PlayerSkillState &skills() const;
+    const std::vector<SkillCard> &pendingSkillOptions() const;
+    void unlockSkillForTesting(CardEffect effect);
+    void evolveForTesting(EvolutionId evolution);
     void addPoisonDamageForTesting(int damagePerSecond);
     int upgradeLevel(UpgradeType type) const;
     int upgradeCost(UpgradeType type) const;
@@ -128,7 +117,7 @@ private:
     void awardExperience(int amount);
     void applyLevelUp();
     void createSkillUpgradeChoices();
-    void applySkillUpgrade(const SkillUpgradeOption &option);
+    void applySkillUpgrade(const SkillCard &option);
     void addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage);
     bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
     void updatePoisons(int deltaMs);
@@ -137,6 +126,7 @@ private:
     TileMap m_map;
     Unit m_player;
     std::vector<Unit> m_enemies;
+    std::mt19937 m_rng;
     int m_nextUnitId = 2;
     int m_tokens = 0;
     std::map<UpgradeType, int> m_upgradeLevels;
@@ -167,7 +157,8 @@ private:
     int m_elapsedMs = 0;
     int m_spawnCooldownRemainingMs = 2500;
     int m_spawnCursor = 0;
-    std::vector<SkillUpgradeOption> m_pendingSkillOptions;
+    PlayerSkillState m_skills;
+    std::vector<SkillCard> m_pendingSkillOptions;
     std::optional<CombatEvent> m_lastCombatEvent;
     std::optional<DashEvent> m_lastDashEvent;
     std::optional<DeathEvent> m_lastDeathEvent;

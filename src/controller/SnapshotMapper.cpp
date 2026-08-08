@@ -133,57 +133,26 @@ QVariantMap SnapshotMapper::deathEvent(const GameWorld &world)
 QVariantList SnapshotMapper::skillCards(const GameWorld &world)
 {
     QVariantList options;
-    for (const SkillUpgradeOption &option : world.pendingSkillOptions()) {
+    for (const SkillCard &option : world.pendingSkillOptions()) {
         QVariantMap item;
         item[QStringLiteral("id")] = option.id;
-        switch (option.type) {
-        case SkillUpgradeType::LifeSteal:
-            item[QStringLiteral("type")] = QStringLiteral("lifeSteal");
-            item[QStringLiteral("title")] = world.lifeStealPercent() <= 0.0
-                ? QStringLiteral("解锁吸血") : QStringLiteral("强化吸血");
-            item[QStringLiteral("description")] = QStringLiteral("吸血率 +20%，最高 100%。当前 %1%。")
-                .arg(static_cast<int>(world.lifeStealPercent() * 100));
-            break;
-        case SkillUpgradeType::Dash:
-            item[QStringLiteral("type")] = QStringLiteral("dash");
-            if (option.amount == 2) {
-                item[QStringLiteral("title")] = QStringLiteral("异化：超频闪击");
-                item[QStringLiteral("description")] = QStringLiteral("冲刺极致突破！击杀敌人 100% 重置冲刺冷却，最大距离 +1 格。");
-            } else if (world.playerLevel() % 20 == 0 && !world.hasAdvancedDash()) {
-                item[QStringLiteral("title")] = QStringLiteral("异化：贯穿冲刺");
-                item[QStringLiteral("description")] = QStringLiteral("异化：冲刺贯穿路径内所有敌人（击杀返还50%冷却，每穿过一人伤害倍率 +0.5）。");
-            } else {
-                item[QStringLiteral("title")] = world.hasAdvancedDash()
-                    ? QStringLiteral("强化贯穿冲刺") : QStringLiteral("强化冲刺");
-                item[QStringLiteral("description")] = QStringLiteral("冷却 -0.30秒，距离最高 9 格，之后伤害倍率 +0.50。");
-            }
-            break;
-        case SkillUpgradeType::Explosion:
-            item[QStringLiteral("type")] = QStringLiteral("explosion");
-            if (option.amount == 2) {
-                item[QStringLiteral("title")] = QStringLiteral("异化：大崩灭");
-                item[QStringLiteral("description")] = QStringLiteral("核爆坍塌！5重爆炸的波及范围均 +1，且中心点伤害倍率 +1.0。");
-            } else if (world.playerLevel() % 20 == 0 && !world.hasAdvancedExplosion()) {
-                item[QStringLiteral("title")] = QStringLiteral("异化：五重爆炸");
-                item[QStringLiteral("description")] = QStringLiteral("异化：中心和上下左右同时产生 5 个爆炸（支持多重伤害叠加）。");
-            } else {
-                item[QStringLiteral("title")] = world.hasAdvancedExplosion()
-                    ? QStringLiteral("强化五重爆炸") : QStringLiteral("强化爆炸");
-                item[QStringLiteral("description")] = QStringLiteral("冷却 -0.50秒，范围最高 3 格，伤害倍率 +0.60。");
-            }
-            break;
-        case SkillUpgradeType::Thorns:
-            item[QStringLiteral("type")] = QStringLiteral("thorns");
-            item[QStringLiteral("title")] = QStringLiteral("强化反伤");
-            item[QStringLiteral("description")] = QStringLiteral("受击时反弹本次伤害的 40%，最高 200%。当前 %1%。")
-                .arg(static_cast<int>(world.thornsPercent() * 100));
-            break;
-        case SkillUpgradeType::Poison:
-            item[QStringLiteral("type")] = QStringLiteral("poison");
-            item[QStringLiteral("title")] = QStringLiteral("强化毒素");
-            item[QStringLiteral("description")] = QStringLiteral("命中敌人后附加 3 秒中毒，每秒伤害 +25，最高 150。当前每秒 %1。")
-                .arg(world.poisonDamagePerSecond());
-            break;
+        item[QStringLiteral("isEvolution")] = option.isEvolution;
+        switch (option.effect) {
+        case CardEffect::UnlockLifesteal: item["title"] = "解锁吸血"; item["description"] = "吸血率 5%"; break;
+        case CardEffect::IncreaseLifesteal: item["title"] = "强化吸血"; item["description"] = "吸血率 +5%"; break;
+        case CardEffect::UnlockRetribution: item["title"] = "解锁反击"; item["description"] = "免疫一次伤害并反伤 100%"; break;
+        case CardEffect::IncreaseRetribution: item["title"] = "强化反击"; item["description"] = "反伤倍率 +50%"; break;
+        case CardEffect::ReduceRetributionCooldown: item["title"] = "反击充能"; item["description"] = "冷却 -1秒"; break;
+        case CardEffect::UnlockPoison: item["title"] = "解锁毒素"; item["description"] = "50/秒，持续3秒"; break;
+        case CardEffect::IncreasePoison: item["title"] = "强化毒素"; item["description"] = "毒伤 +25/秒"; break;
+        case CardEffect::UnlockExplosion: item["title"] = "解锁爆炸"; item["description"] = "2倍攻击力"; break;
+        case CardEffect::IncreaseExplosionRange: item["title"] = "扩大爆炸"; item["description"] = "范围 +1"; break;
+        case CardEffect::ReduceExplosionCooldown: item["title"] = "爆炸充能"; item["description"] = "冷却 -1秒"; break;
+        case CardEffect::UnlockDash: item["title"] = "解锁冲刺"; item["description"] = "距离5格，2倍攻击力"; break;
+        case CardEffect::ReduceDashCooldown: item["title"] = "冲刺充能"; item["description"] = "冷却 -0.5秒"; break;
+        case CardEffect::EvolvePiercingLance: item["title"] = "贯穿之枪"; item["description"] = "距离10格，5倍攻击力并贯穿"; break;
+        case CardEffect::EvolveArtIsExplosion: item["title"] = "爆炸就是艺术"; item["description"] = "五个爆点，5倍攻击力"; break;
+        case CardEffect::EvolveReanimation: item["title"] = "秽土转生"; item["description"] = "毒杀普通敌人后转生为友军"; break;
         }
         options.append(item);
     }
