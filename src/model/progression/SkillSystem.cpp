@@ -38,7 +38,7 @@ std::vector<SkillCard> SkillSystem::evolutionPool(const PlayerSkillState &s)
 void SkillSystem::apply(PlayerSkillState &s, CardEffect effect)
 {
     switch (effect) {
-    case CardEffect::UnlockLifesteal: s.lifestealUnlocked = true; s.lifestealPercent = BalanceConfig::lifestealStepPercent; break;
+    case CardEffect::UnlockLifesteal: s.lifestealUnlocked = true; s.lifestealPercent = BalanceConfig::lifestealInitialPercent; break;
     case CardEffect::IncreaseLifesteal: s.lifestealPercent += BalanceConfig::lifestealStepPercent; break;
     case CardEffect::UnlockRetribution: s.retributionUnlocked = true; s.retributionPercent = BalanceConfig::retributionInitialPercent; s.retributionReady = true; break;
     case CardEffect::IncreaseRetribution: s.retributionPercent += BalanceConfig::retributionPercentStep; break;

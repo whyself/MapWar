@@ -64,7 +64,7 @@ private slots:
         QVERIFY(world.pendingSkillOptions().front().isEvolution);
     }
 
-    void lifestealUnlockHealsFivePercent()
+    void lifestealUnlockHealsTwentyPercent()
     {
         GameWorld world(10, 10);
         world.unlockSkillForTesting(CardEffect::UnlockLifesteal);
@@ -73,7 +73,7 @@ private slots:
         world.setPlayerPosition({2, 2});
         world.addEnemy({3, 2});
         QVERIFY(world.tryPlayerAction(Direction::Right));
-        QCOMPARE(world.player().hp, 51);
+        QCOMPARE(world.player().hp, 54);
     }
 
     void retributionBlocksReflectsAndRecharges()
@@ -117,7 +117,7 @@ private slots:
         world.applyPoisonForTesting(id, world.player().id, 50, 3000);
         world.tick(333); world.tick(667); world.tick(1500); world.tick(500);
         QCOMPARE(world.score(), std::int64_t(150));
-        QCOMPARE(world.player().hp, 57);
+        QCOMPARE(world.player().hp, 80);
     }
 
     void reflectedAndAllyDamageAlsoLifesteal()
@@ -130,7 +130,7 @@ private slots:
         Unit &attacker = reflected.enemyByIdForTesting(attackerId);
         attacker.maxHp = attacker.hp = 100;
         reflected.damagePlayerForTesting(attackerId, 20);
-        QCOMPARE(reflected.player().hp, 51);
+        QCOMPARE(reflected.player().hp, 54);
         QCOMPARE(reflected.score(), std::int64_t(20));
 
         GameWorld allied(10, 10);
@@ -142,7 +142,7 @@ private slots:
         enemy.maxHp = enemy.hp = 100;
         for (int i = 0; i < 4; ++i) allied.stepAllyAiForTesting(allyId);
         QCOMPARE(allied.score(), std::int64_t(24));
-        QCOMPARE(allied.player().hp, 51);
+        QCOMPARE(allied.player().hp, 54);
     }
 
     void poisonDamageCanFinishPlayer()

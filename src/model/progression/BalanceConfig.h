@@ -29,6 +29,7 @@ constexpr int maximumEnemyCount = 160;
 constexpr int spawnMinDistance = 7;
 constexpr int spawnMaxDistance = 10;
 
+constexpr int lifestealInitialPercent = 20;
 constexpr int lifestealStepPercent = 5;
 constexpr int retributionInitialCooldownMs = 5000;
 constexpr int retributionMinimumCooldownMs = 2000;
