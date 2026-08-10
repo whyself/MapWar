@@ -1,3 +1,7 @@
+/**
+ * 选择朝玩家靠近且可通行、未被占用的一步，并提供简单的攻击范围判断。
+ */
+
 #include "EnemyAiSystem.h"
 
 #include <algorithm>
@@ -41,9 +45,12 @@ Point EnemyAiSystem::chooseGreedyStep(const Unit &enemy,
         if (!map.isPassable(chosen)) {
             continue;
         }
-        if (!isOccupied(chosen)) {
-            return chosen;
+        if (isOccupied(chosen)) {
+            // 最佳可通行路线已被其他单位占用。等待可以让敌群保持稳定队列，
+            // 避免后排敌人在相邻 AI 帧围着前方单位来回摆动。
+            return enemy.position;
         }
+        return chosen;
     }
     return enemy.position;
 }

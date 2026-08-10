@@ -1,3 +1,7 @@
+/**
+ * 根据配置的半径计算 Boss 范围攻击的网格覆盖区域。
+ */
+
 #include "BossSystem.h"
 
 #include "model/progression/BalanceConfig.h"

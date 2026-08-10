@@ -1,3 +1,7 @@
+/**
+ * 管理矩形网格，检查坐标范围并回答地块是否可通行；单位占用由 GameWorld 单独维护。
+ */
+
 #include "TileMap.h"
 
 TileMap::TileMap(int width, int height)

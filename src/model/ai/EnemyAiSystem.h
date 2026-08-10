@@ -1,3 +1,7 @@
+/**
+ * 声明敌人的移动与攻击意图选择。占用判断通过回调传入，AI 不直接修改世界。
+ */
+
 #pragma once
 
 #include <functional>

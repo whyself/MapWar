@@ -1,6 +1,9 @@
 #include <QtTest/QtTest>
 
 #include <algorithm>
+#include <cstdint>
+#include <set>
+#include <vector>
 
 #include "model/core/Unit.h"
 #include "model/progression/BalanceConfig.h"
@@ -61,6 +64,72 @@ private slots:
         QCOMPARE(world.player().moveCooldownMs, 120);
         QCOMPARE(world.playerExperience(), 0);
         QCOMPARE(world.playerExperienceToNextLevel(), 0);
+    }
+
+    void zeroOpeningDrawsSkipsOpeningSkillChoice()
+    {
+        GameWorld world(30, 30, 1234u);
+        world.initializeEncounter(0);
+
+        QVERIFY(!world.isUpgradeChoicePending());
+        QVERIFY(world.pendingSkillOptions().empty());
+    }
+
+    void multipleOpeningDrawsChainOrdinarySkillChoices()
+    {
+        GameWorld world(30, 30, 1234u);
+        world.initializeEncounter(3);
+
+        for (int draw = 0; draw < 3; ++draw) {
+            QVERIFY(world.isUpgradeChoicePending());
+            QVERIFY(!world.pendingSkillOptions().empty());
+            for (const SkillCard &card : world.pendingSkillOptions()) {
+                QVERIFY(!card.isEvolution);
+            }
+
+            const int optionId = world.pendingSkillOptions().front().id;
+            QVERIFY(world.chooseSkillUpgrade(optionId));
+            QCOMPARE(world.isUpgradeChoicePending(), draw < 2);
+        }
+    }
+
+    void twoOrdinaryDrawsOfferEveryLockedBaseSkill()
+    {
+        const std::vector<CardEffect> unlockEffects{
+            CardEffect::UnlockLifesteal,
+            CardEffect::UnlockRetribution,
+            CardEffect::UnlockPoison,
+            CardEffect::UnlockExplosion,
+            CardEffect::UnlockDash,
+        };
+        for (std::uint32_t seed = 0; seed < 128; ++seed) {
+            GameWorld world(30, 30, seed);
+            world.initializeEncounter(2);
+            std::set<CardEffect> offered;
+            for (int draw = 0; draw < 2; ++draw) {
+                QVERIFY(world.isUpgradeChoicePending());
+                for (const SkillCard &card : world.pendingSkillOptions()) {
+                    offered.insert(card.effect);
+                }
+                QVERIFY(world.chooseSkillUpgrade(world.pendingSkillOptions().front().id));
+            }
+            for (CardEffect effect : unlockEffects) QVERIFY(offered.count(effect) != 0);
+        }
+    }
+
+    void openingDrawCountClampsToTen()
+    {
+        GameWorld world(30, 30, 1234u);
+        world.initializeEncounter(99);
+
+        int completedDraws = 0;
+        while (world.isUpgradeChoicePending()) {
+            QVERIFY(completedDraws < 11);
+            const int optionId = world.pendingSkillOptions().front().id;
+            QVERIFY(world.chooseSkillUpgrade(optionId));
+            ++completedDraws;
+        }
+        QCOMPARE(completedDraws, 10);
     }
 
     void scoreUsesActualDamageWithoutOverkill()

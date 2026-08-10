@@ -1,8 +1,13 @@
+/**
+ * 构造面向表现层的紧凑快照，把坐标、单位、战斗事件、技能和 Boss 状态转换成 QML 可直接使用的数据。
+ */
+
 #include "SnapshotMapper.h"
 
 #include <algorithm>
 
 #include "model/world/GameWorld.h"
+#include "model/progression/BalanceConfig.h"
 
 namespace {
 QString directionName(Direction direction)
@@ -19,11 +24,114 @@ QString directionName(Direction direction)
     }
     return QStringLiteral("right");
 }
+
+QVariantList flashBombCenters(const std::vector<Point> &centers)
+{
+    QVariantList result;
+    for (const Point center : centers) {
+        result.append(QVariantMap{
+            {QStringLiteral("worldX"), center.x},
+            {QStringLiteral("worldY"), center.y},
+        });
+    }
+    return result;
+}
+
+QVariantList pointList(const std::vector<Point> &points)
+{
+    QVariantList result;
+    for (const Point point : points) {
+        result.append(QVariantMap{
+            {QStringLiteral("worldX"), point.x},
+            {QStringLiteral("worldY"), point.y},
+        });
+    }
+    return result;
+}
+
+QString skillCategory(CardEffect effect)
+{
+    switch (effect) {
+    case CardEffect::UnlockLifesteal:
+    case CardEffect::IncreaseLifesteal:
+        return QStringLiteral("汲取模块");
+    case CardEffect::UnlockRetribution:
+    case CardEffect::IncreaseRetribution:
+    case CardEffect::ReduceRetributionCooldown:
+        return QStringLiteral("反击模块");
+    case CardEffect::UnlockPoison:
+    case CardEffect::IncreasePoison:
+        return QStringLiteral("毒素模块");
+    case CardEffect::UnlockExplosion:
+    case CardEffect::IncreaseExplosionRange:
+    case CardEffect::ReduceExplosionCooldown:
+    case CardEffect::EvolveArtIsExplosion:
+        return QStringLiteral("爆破模块");
+    case CardEffect::UnlockDash:
+    case CardEffect::ReduceDashCooldown:
+    case CardEffect::EvolvePiercingLance:
+        return QStringLiteral("机动模块");
+    case CardEffect::EvolveReanimation:
+        return QStringLiteral("转生模块");
+    }
+    return QStringLiteral("战术模块");
+}
+
+QString skillAccentKey(CardEffect effect)
+{
+    switch (effect) {
+    case CardEffect::UnlockLifesteal:
+    case CardEffect::IncreaseLifesteal:
+        return QStringLiteral("vitality");
+    case CardEffect::UnlockRetribution:
+    case CardEffect::IncreaseRetribution:
+    case CardEffect::ReduceRetributionCooldown:
+        return QStringLiteral("guard");
+    case CardEffect::UnlockPoison:
+    case CardEffect::IncreasePoison:
+        return QStringLiteral("toxin");
+    case CardEffect::UnlockExplosion:
+    case CardEffect::IncreaseExplosionRange:
+    case CardEffect::ReduceExplosionCooldown:
+    case CardEffect::EvolveArtIsExplosion:
+        return QStringLiteral("blast");
+    case CardEffect::UnlockDash:
+    case CardEffect::ReduceDashCooldown:
+    case CardEffect::EvolvePiercingLance:
+        return QStringLiteral("mobility");
+    case CardEffect::EvolveReanimation:
+        return QStringLiteral("summon");
+    }
+    return QStringLiteral("mobility");
+}
+
+QString skillEffectKey(CardEffect effect)
+{
+    switch (effect) {
+    case CardEffect::UnlockLifesteal: return QStringLiteral("lifesteal-unlock");
+    case CardEffect::IncreaseLifesteal: return QStringLiteral("lifesteal-power");
+    case CardEffect::UnlockRetribution: return QStringLiteral("retribution-unlock");
+    case CardEffect::IncreaseRetribution: return QStringLiteral("retribution-power");
+    case CardEffect::ReduceRetributionCooldown: return QStringLiteral("retribution-charge");
+    case CardEffect::UnlockPoison: return QStringLiteral("poison-unlock");
+    case CardEffect::IncreasePoison: return QStringLiteral("poison-power");
+    case CardEffect::UnlockExplosion: return QStringLiteral("explosion-unlock");
+    case CardEffect::IncreaseExplosionRange: return QStringLiteral("explosion-range");
+    case CardEffect::ReduceExplosionCooldown: return QStringLiteral("explosion-charge");
+    case CardEffect::UnlockDash: return QStringLiteral("dash-unlock");
+    case CardEffect::ReduceDashCooldown: return QStringLiteral("dash-charge");
+    case CardEffect::EvolvePiercingLance: return QStringLiteral("piercing-lance");
+    case CardEffect::EvolveArtIsExplosion: return QStringLiteral("art-is-explosion");
+    case CardEffect::EvolveReanimation: return QStringLiteral("reanimation");
+    }
+    return QStringLiteral("unknown");
+}
 }
 
 QVariantList SnapshotMapper::visibleTiles(const GameWorld &world, int cameraX, int cameraY,
                                           int columns, int rows)
 {
+    // 只序列化摄像机附近的窗口，避免把 300x300 全图频繁传给 QML。
     QVariantList tiles;
     if (columns <= 0 || rows <= 0) {
         return tiles;
@@ -49,6 +157,7 @@ QVariantList SnapshotMapper::visibleTiles(const GameWorld &world, int cameraX, i
 
 QVariantList SnapshotMapper::visibleUnits(const GameWorld &world, int cameraX, int cameraY)
 {
+    // 单位快照同时携带世界坐标和表现状态，QML 可据此插值移动并播放事件动画。
     QVariantList units;
     const Point camera{cameraX, cameraY};
 
@@ -64,6 +173,10 @@ QVariantList SnapshotMapper::visibleUnits(const GameWorld &world, int cameraX, i
     player[QStringLiteral("hp")] = world.player().hp;
     player[QStringLiteral("maxHp")] = world.player().maxHp;
     player[QStringLiteral("level")] = world.playerLevel();
+    player[QStringLiteral("moveDirection")] = directionName(world.player().facingDirection);
+    player[QStringLiteral("poisoned")] = world.player().poisonRemainingMs > 0;
+    player[QStringLiteral("poisonDps")] = world.player().poisonDps;
+    player[QStringLiteral("poisonRemainingMs")] = world.player().poisonRemainingMs;
     units.append(player);
 
     for (const Unit &enemy : world.enemies()) {
@@ -81,6 +194,8 @@ QVariantList SnapshotMapper::visibleUnits(const GameWorld &world, int cameraX, i
         unit[QStringLiteral("level")] = enemy.level;
         unit[QStringLiteral("poisonDps")] = enemy.poisonDps;
         unit[QStringLiteral("poisonRemainingMs")] = enemy.poisonRemainingMs;
+        unit[QStringLiteral("poisoned")] = enemy.poisonRemainingMs > 0;
+        unit[QStringLiteral("moveDirection")] = directionName(enemy.facingDirection);
         unit[QStringLiteral("elite")] = enemy.kind == UnitKind::EliteEnemy;
         units.append(unit);
     }
@@ -91,6 +206,12 @@ QVariantList SnapshotMapper::visibleUnits(const GameWorld &world, int cameraX, i
         unit["worldX"] = source.position.x; unit["worldY"] = source.position.y;
         unit["hp"] = source.hp; unit["maxHp"] = source.maxHp; unit["level"] = source.level;
         unit["footprintSize"] = source.footprintSize;
+        unit["moveDirection"] = directionName(source.facingDirection);
+        unit["poisoned"] = source.poisonRemainingMs > 0;
+        unit["poisonDps"] = source.poisonDps;
+        unit["poisonRemainingMs"] = source.poisonRemainingMs;
+        unit["bossEntryRemainingMs"] = source.bossEntryRemainingMs;
+        unit["bossEntryDurationMs"] = source.bossEntryDurationMs;
         units.append(unit);
     };
     for (const Unit &ally : world.allies()) appendUnit(ally, "ally", "player");
@@ -114,6 +235,26 @@ QVariantMap SnapshotMapper::combatEvent(const GameWorld &world)
     event[QStringLiteral("targetWorldY")] = combatEvent->targetPosition.y;
     event[QStringLiteral("direction")] = directionName(combatEvent->direction);
     return event;
+}
+
+QVariantList SnapshotMapper::combatEventsSince(const GameWorld &world, int sequence)
+{
+    // 事件序号让 QML 能增量消费最近事件，不会因刷新频率不同而重复播放。
+    QVariantList events;
+    for (const CombatEvent &combatEvent : world.recentCombatEvents()) {
+        if (combatEvent.sequence <= sequence) continue;
+        QVariantMap event;
+        event[QStringLiteral("sequence")] = combatEvent.sequence;
+        event[QStringLiteral("attackerId")] = combatEvent.attackerId;
+        event[QStringLiteral("targetId")] = combatEvent.targetId;
+        event[QStringLiteral("attackerWorldX")] = combatEvent.attackerPosition.x;
+        event[QStringLiteral("attackerWorldY")] = combatEvent.attackerPosition.y;
+        event[QStringLiteral("targetWorldX")] = combatEvent.targetPosition.x;
+        event[QStringLiteral("targetWorldY")] = combatEvent.targetPosition.y;
+        event[QStringLiteral("direction")] = directionName(combatEvent.direction);
+        events.append(event);
+    }
+    return events;
 }
 
 QVariantMap SnapshotMapper::dashEvent(const GameWorld &world)
@@ -145,6 +286,7 @@ QVariantMap SnapshotMapper::deathEvent(const GameWorld &world)
     event[QStringLiteral("unitId")] = deathEvent->unitId;
     event[QStringLiteral("worldX")] = deathEvent->position.x;
     event[QStringLiteral("worldY")] = deathEvent->position.y;
+    event[QStringLiteral("ordinaryEnemy")] = deathEvent->ordinaryEnemy;
     return event;
 }
 
@@ -164,8 +306,50 @@ QVariantMap SnapshotMapper::retributionEvent(const GameWorld &world)
     return event;
 }
 
+QVariantMap SnapshotMapper::flashBombCastEvent(const GameWorld &world)
+{
+    QVariantMap event;
+    const auto castEvent = world.lastFlashBombCastEvent();
+    if (!castEvent.has_value()) return event;
+    event[QStringLiteral("sequence")] = castEvent->sequence;
+    event[QStringLiteral("objectId")] = castEvent->objectId;
+    event[QStringLiteral("originWorldX")] = castEvent->origin.x;
+    event[QStringLiteral("originWorldY")] = castEvent->origin.y;
+    event[QStringLiteral("centers")] = flashBombCenters(castEvent->centers);
+    event[QStringLiteral("range")] = castEvent->range;
+    event[QStringLiteral("evolved")] = castEvent->evolved;
+    event[QStringLiteral("fuseMs")] = castEvent->fuseMs;
+    return event;
+}
+
+QVariantMap SnapshotMapper::flashBombDetonationEvent(const GameWorld &world)
+{
+    QVariantMap event;
+    const auto detonationEvent = world.lastFlashBombDetonationEvent();
+    if (!detonationEvent.has_value()) return event;
+    event[QStringLiteral("sequence")] = detonationEvent->sequence;
+    event[QStringLiteral("objectId")] = detonationEvent->objectId;
+    event[QStringLiteral("originWorldX")] = detonationEvent->origin.x;
+    event[QStringLiteral("originWorldY")] = detonationEvent->origin.y;
+    event[QStringLiteral("centers")] = flashBombCenters(detonationEvent->centers);
+    event[QStringLiteral("range")] = detonationEvent->range;
+    event[QStringLiteral("evolved")] = detonationEvent->evolved;
+    return event;
+}
+
+QVariantMap SnapshotMapper::stoneBreakEvent(const GameWorld &world)
+{
+    const auto event = world.lastStoneBreakEvent();
+    if (!event.has_value()) return {};
+    return {
+        {QStringLiteral("sequence"), event->sequence},
+        {QStringLiteral("cells"), pointList(event->cells)},
+    };
+}
+
 QVariantList SnapshotMapper::skillCards(const GameWorld &world)
 {
+    // 卡牌快照补充本地化键、分类和强调色键，界面无需理解 CardEffect 枚举。
     QVariantList options;
     for (const SkillCard &option : world.pendingSkillOptions()) {
         QVariantMap item;
@@ -189,6 +373,13 @@ QVariantList SnapshotMapper::skillCards(const GameWorld &world)
         case CardEffect::EvolveArtIsExplosion: item["title"] = "爆炸就是艺术"; item["description"] = "五个爆点，5倍攻击力"; break;
         case CardEffect::EvolveReanimation: item["title"] = "秽土转生"; item["description"] = "玩家击杀普通或精英敌人后转生为友军"; break;
         }
+        item[QStringLiteral("category")] = skillCategory(option.effect);
+        item[QStringLiteral("accentKey")] = skillAccentKey(option.effect);
+        item[QStringLiteral("effectKey")] = skillEffectKey(option.effect);
+        item[QStringLiteral("tierLabel")] = option.isEvolution
+            ? QStringLiteral("终极进化")
+            : item.value(QStringLiteral("title")).toString().startsWith(QStringLiteral("解锁"))
+                ? QStringLiteral("技能解锁") : QStringLiteral("模块强化");
         options.append(item);
     }
     return options;
@@ -197,6 +388,7 @@ QVariantList SnapshotMapper::skillCards(const GameWorld &world)
 QVariantMap SnapshotMapper::skillStatus(const GameWorld &world)
 {
     QVariantMap status;
+    const PlayerSkillState &skills = world.skills();
     status[QStringLiteral("attackPower")] = world.player().attackPower;
     status[QStringLiteral("maxHp")] = world.player().maxHp;
     status[QStringLiteral("attackCooldownMs")] = world.player().attackCooldownMs;
@@ -224,6 +416,46 @@ QVariantMap SnapshotMapper::skillStatus(const GameWorld &world)
     status[QStringLiteral("dashUnlocked")] = world.skills().dashUnlocked;
     status[QStringLiteral("dashName")] = world.skills().piercingLance ? QStringLiteral("贯穿之枪") : QStringLiteral("冲刺");
     status[QStringLiteral("explosionName")] = world.skills().artIsExplosion ? QStringLiteral("爆炸就是艺术") : QStringLiteral("爆炸");
+
+    const int lifestealRank = skills.lifestealUnlocked
+        ? 1 + std::max(0, (skills.lifestealPercent - BalanceConfig::lifestealInitialPercent)
+            / BalanceConfig::lifestealStepPercent) : 0;
+    const int retributionRank = skills.retributionUnlocked
+        ? 1 + std::max(0, (skills.retributionPercent - BalanceConfig::retributionInitialPercent)
+            / BalanceConfig::retributionPercentStep)
+            + std::max(0, (BalanceConfig::retributionInitialCooldownMs
+                - skills.retributionCooldownMs) / BalanceConfig::retributionCooldownStepMs) : 0;
+    const int poisonRank = skills.poisonUnlocked
+        ? 1 + std::max(0, (skills.poisonDps - BalanceConfig::poisonInitialDps)
+            / BalanceConfig::poisonDpsStep) : 0;
+    const int explosionRank = skills.explosionUnlocked
+        ? 1 + std::max(0, skills.explosionRange - BalanceConfig::explosionInitialRange)
+            + std::max(0, (BalanceConfig::explosionInitialCooldownMs
+                - skills.explosionCooldownMs) / BalanceConfig::explosionCooldownStepMs) : 0;
+    const int dashRank = skills.dashUnlocked
+        ? 1 + std::max(0, (BalanceConfig::dashInitialCooldownMs
+            - skills.dashCooldownMs) / BalanceConfig::dashCooldownStepMs) : 0;
+
+    status[QStringLiteral("talents")] = QVariantList{
+        QVariantMap{{"key", "lifesteal"}, {"name", QStringLiteral("吸血")},
+            {"rune", "V"}, {"unlocked", skills.lifestealUnlocked},
+            {"rank", lifestealRank}, {"evolved", false}},
+        QVariantMap{{"key", "retribution"}, {"name", QStringLiteral("反击")},
+            {"rune", "C"}, {"unlocked", skills.retributionUnlocked},
+            {"rank", retributionRank}, {"evolved", false}},
+        QVariantMap{{"key", "poison"}, {"name", skills.reanimation
+                ? QStringLiteral("秽土转生") : QStringLiteral("毒素")},
+            {"rune", "T"}, {"unlocked", skills.poisonUnlocked},
+            {"rank", poisonRank}, {"evolved", skills.reanimation}},
+        QVariantMap{{"key", "explosion"}, {"name", skills.artIsExplosion
+                ? QStringLiteral("爆炸就是艺术") : QStringLiteral("爆破")},
+            {"rune", "X"}, {"unlocked", skills.explosionUnlocked},
+            {"rank", explosionRank}, {"evolved", skills.artIsExplosion}},
+        QVariantMap{{"key", "dash"}, {"name", skills.piercingLance
+                ? QStringLiteral("贯穿之枪") : QStringLiteral("冲刺")},
+            {"rune", "D"}, {"unlocked", skills.dashUnlocked},
+            {"rank", dashRank}, {"evolved", skills.piercingLance}}
+    };
     return status;
 }
 
@@ -232,18 +464,76 @@ QVariantMap SnapshotMapper::activeBoss(const GameWorld &world)
     if (world.bosses().empty()) return {};
     const Unit &boss = *std::min_element(world.bosses().begin(), world.bosses().end(),
         [](const Unit &a, const Unit &b) { return a.id < b.id; });
-    return {{"id", boss.id}, {"name", QStringLiteral("Boss")}, {"hp", boss.hp},
-            {"maxHp", boss.maxHp}, {"worldX", boss.position.x}, {"worldY", boss.position.y}};
+    const QString bossName = boss.level >= 100
+        ? QStringLiteral("深渊史莱姆王") : QStringLiteral("冰海巨型史莱姆");
+    return {{"id", boss.id}, {"name", bossName}, {"level", boss.level},
+            {"hp", boss.hp}, {"maxHp", boss.maxHp},
+            {"areaCooldownMs", BalanceConfig::bossAreaCooldownMs},
+            {"areaCooldownRemainingMs", boss.bossAreaCooldownRemainingMs},
+            {"areaWindupRemainingMs", boss.bossAreaWindupRemainingMs},
+            {"entryRemainingMs", boss.bossEntryRemainingMs},
+            {"entryDurationMs", boss.bossEntryDurationMs},
+            {"worldX", boss.position.x}, {"worldY", boss.position.y}};
 }
 
 QVariantList SnapshotMapper::bossAttackTelegraphs(const GameWorld &world)
 {
     QVariantList result;
     for (const BossAttackTelegraph &telegraph : world.bossAttackTelegraphs()) {
-        for (Point cell : telegraph.cells) {
-            result.append(QVariantMap{{"bossId", telegraph.bossId}, {"worldX", cell.x},
-                                      {"worldY", cell.y}, {"remainingMs", telegraph.remainingMs}});
+        if (telegraph.cells.empty()) continue;
+        int footprintSize = BalanceConfig::bossSize;
+        const auto boss = std::find_if(world.bosses().begin(), world.bosses().end(),
+                                       [&](const Unit &unit) {
+            return unit.id == telegraph.bossId;
+        });
+        if (boss != world.bosses().end()) footprintSize = boss->footprintSize;
+        int minX = telegraph.cells.front().x;
+        int maxX = minX;
+        int minY = telegraph.cells.front().y;
+        int maxY = minY;
+        for (const Point cell : telegraph.cells) {
+            minX = std::min(minX, cell.x);
+            maxX = std::max(maxX, cell.x);
+            minY = std::min(minY, cell.y);
+            maxY = std::max(maxY, cell.y);
         }
+        result.append(QVariantMap{
+            {"bossId", telegraph.bossId},
+            {"worldX", (minX + maxX) / 2.0},
+            {"worldY", (minY + maxY) / 2.0},
+            {"radius", BalanceConfig::bossAreaRadius},
+            {"footprintSize", footprintSize},
+            {"remainingMs", telegraph.remainingMs},
+            {"durationMs", BalanceConfig::bossAreaWindupMs},
+        });
     }
     return result;
+}
+
+QVariantMap SnapshotMapper::bossArrivalEvent(const GameWorld &world)
+{
+    const auto event = world.lastBossArrivalEvent();
+    if (!event.has_value()) return {};
+    return {
+        {QStringLiteral("sequence"), event->sequence},
+        {QStringLiteral("bossId"), event->bossId},
+        {QStringLiteral("worldX"), event->position.x},
+        {QStringLiteral("worldY"), event->position.y},
+        {QStringLiteral("durationMs"), event->durationMs},
+    };
+}
+
+QVariantMap SnapshotMapper::bossLandingEvent(const GameWorld &world)
+{
+    const auto event = world.lastBossLandingEvent();
+    if (!event.has_value()) return {};
+    return {
+        {QStringLiteral("sequence"), event->sequence},
+        {QStringLiteral("bossId"), event->bossId},
+        {QStringLiteral("worldX"), event->position.x},
+        {QStringLiteral("worldY"), event->position.y},
+        {QStringLiteral("radius"), event->radius},
+        {QStringLiteral("damage"), event->damage},
+        {QStringLiteral("destroyedStoneCells"), pointList(event->destroyedStoneCells)},
+    };
 }

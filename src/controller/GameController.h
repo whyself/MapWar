@@ -1,3 +1,7 @@
+/**
+ * 面向 Qt/QML 的游戏门面。QML 通过属性读取状态、通过可调用方法发出操作，真正的玩法状态仍由 GameWorld 持有。
+ */
+
 #pragma once
 
 #include <QObject>
@@ -22,6 +26,7 @@ class GameController : public QObject
     Q_PROPERTY(bool upgradeChoicePending READ upgradeChoicePending NOTIFY stateChanged)
     Q_PROPERTY(bool victory READ victory NOTIFY stateChanged)
     Q_PROPERTY(double experienceMultiplier READ experienceMultiplier NOTIFY stateChanged)
+    Q_PROPERTY(double damageMultiplier READ damageMultiplier NOTIFY stateChanged)
     Q_PROPERTY(int elapsedMs READ elapsedMs NOTIFY stateChanged)
     Q_PROPERTY(QString victoryCompletedAt READ victoryCompletedAt NOTIFY stateChanged)
     Q_PROPERTY(int cameraX READ cameraX NOTIFY stateChanged)
@@ -43,6 +48,7 @@ public:
     bool upgradeChoicePending() const;
     bool victory() const;
     double experienceMultiplier() const;
+    double damageMultiplier() const;
     int elapsedMs() const;
     QString victoryCompletedAt() const;
     int cameraX() const;
@@ -57,9 +63,13 @@ public:
     Q_INVOKABLE QVariantList visibleTilesAt(int cameraX, int cameraY, int columns, int rows) const;
     Q_INVOKABLE QVariantList visibleUnits() const;
     Q_INVOKABLE QVariantMap lastCombatEvent() const;
+    Q_INVOKABLE QVariantList combatEventsSince(int sequence) const;
     Q_INVOKABLE QVariantMap lastDashEvent() const;
     Q_INVOKABLE QVariantMap lastDeathEvent() const;
     Q_INVOKABLE QVariantMap lastRetributionEvent() const;
+    Q_INVOKABLE QVariantMap lastFlashBombCastEvent() const;
+    Q_INVOKABLE QVariantMap lastFlashBombDetonationEvent() const;
+    Q_INVOKABLE QVariantMap lastStoneBreakEvent() const;
     Q_INVOKABLE int upgradeCost(const QString &type) const;
     Q_INVOKABLE int upgradeLevel(const QString &type) const;
     Q_INVOKABLE bool upgrade(const QString &type);
@@ -70,12 +80,17 @@ public:
     Q_INVOKABLE QVariantMap skillStatus() const;
     Q_INVOKABLE QVariantMap activeBoss() const;
     Q_INVOKABLE QVariantList bossAttackTelegraphs() const;
+    Q_INVOKABLE QVariantMap lastBossArrivalEvent() const;
+    Q_INVOKABLE QVariantMap lastBossLandingEvent() const;
     Q_INVOKABLE bool explosion();
     Q_INVOKABLE bool dashUp();
     Q_INVOKABLE bool dashDown();
     Q_INVOKABLE bool dashLeft();
     Q_INVOKABLE bool dashRight();
     Q_INVOKABLE void startNewGame(double experienceMultiplier);
+    Q_INVOKABLE void startNewGame(double experienceMultiplier, int openingDrawCount);
+    Q_INVOKABLE void startNewGame(double experienceMultiplier, int openingDrawCount,
+                                  double damageMultiplier);
     Q_INVOKABLE QVariantList topScores() const;
 
 signals:
@@ -84,7 +99,7 @@ signals:
 private:
     void act(Direction direction);
     bool dash(Direction direction);
-    void seedPrototypeWorld();
+    void seedPrototypeWorld(int openingDrawCount = 1);
     void recordVictoryIfNeeded();
     void saveTopScores(const QVariantList &scores) const;
     static UpgradeType upgradeTypeFromString(const QString &type);

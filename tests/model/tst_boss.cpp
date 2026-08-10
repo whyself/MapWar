@@ -7,6 +7,18 @@ class BossTest : public QObject
 {
     Q_OBJECT
 private:
+    static void resolveUpgradeChoice(GameWorld &world)
+    {
+        if (!world.isUpgradeChoicePending()) return;
+        const auto selectable = std::find_if(world.pendingSkillOptions().begin(),
+                                              world.pendingSkillOptions().end(),
+                                              [](const SkillCard &card) { return card.selectable; });
+        if (selectable != world.pendingSkillOptions().end())
+            QVERIFY(world.chooseSkillUpgrade(selectable->id));
+        else
+            QVERIFY(world.skipSkillUpgrade());
+    }
+
     static void advanceTo(GameWorld &world, int level)
     {
         while (world.playerLevel() < level) {
@@ -21,6 +33,7 @@ private:
             }
             world.addExperienceForTesting(world.playerExperienceToNextLevel() - world.playerExperience());
         }
+        resolveUpgradeChoice(world);
     }
 
 private slots:
@@ -41,9 +54,8 @@ private slots:
         QCOMPARE(firstElite->level, 11);
         QCOMPARE(firstElite->maxHp, BalanceConfig::enemyHpAtDifficulty(10));
         QCOMPARE(firstElite->attackPower,
-                 BalanceConfig::enemyAttackAtDifficulty(10) * BalanceConfig::eliteAttackMultiplier);
-        QCOMPARE(firstElite->moveCooldownMs,
-                 BalanceConfig::enemyMoveCooldownMs / BalanceConfig::eliteMoveSpeedMultiplier);
+                 BalanceConfig::enemyAttackAtDifficulty(10));
+        QCOMPARE(firstElite->moveCooldownMs, BalanceConfig::enemyMoveCooldownMs);
         QCOMPARE(firstElite->attackCooldownMs, BalanceConfig::enemyAttackCooldownMs);
         world.evaluateLevelMilestonesForTesting();
         QCOMPARE(world.bosses().size(), std::size_t(1));
@@ -59,29 +71,23 @@ private slots:
         world.setPlayerPosition({40, 40});
         std::vector<int> eastBlockers;
         std::vector<int> westBlockers;
+        std::vector<int> northBlockers;
+        std::vector<int> southBlockers;
         for (int radius = BalanceConfig::spawnMinDistance;
              radius <= BalanceConfig::spawnMaxDistance; ++radius) {
             eastBlockers.push_back(world.addEnemy({40 + radius, 40}));
             westBlockers.push_back(world.addEnemy({40 - radius, 40}));
-            world.addEnemy({40, 40 + radius});
-            world.addEnemy({40, 40 - radius});
+            northBlockers.push_back(world.addEnemy({40, 40 + radius}));
+            southBlockers.push_back(world.addEnemy({40, 40 - radius}));
         }
 
         advanceTo(world, 100);
         QVERIFY(world.bosses().empty());
-        if (world.isUpgradeChoicePending()) {
-            const auto selectable = std::find_if(world.pendingSkillOptions().begin(),
-                                                  world.pendingSkillOptions().end(),
-                                                  [](const SkillCard &card) { return card.selectable; });
-            if (selectable != world.pendingSkillOptions().end())
-                QVERIFY(world.chooseSkillUpgrade(selectable->id));
-            else
-                QVERIFY(world.skipSkillUpgrade());
-        }
-
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < static_cast<int>(eastBlockers.size()); ++i) {
             world.enemyByIdForTesting(eastBlockers.at(i)).position = {5 + i, 5};
             world.enemyByIdForTesting(westBlockers.at(i)).position = {5 + i, 7};
+            world.enemyByIdForTesting(northBlockers.at(i)).position = {5 + i, 9};
+            world.enemyByIdForTesting(southBlockers.at(i)).position = {5 + i, 11};
         }
         world.setPlayerPosition(world.player().position);
 
@@ -103,6 +109,7 @@ private slots:
 
         QVERIFY(world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.playerLevel(), 50);
+        resolveUpgradeChoice(world);
         QCOMPARE(world.bosses().size(), std::size_t(1));
         QCOMPARE(std::count_if(world.enemies().begin(), world.enemies().end(), [](const Unit &unit) {
             return unit.kind == UnitKind::EliteEnemy;
@@ -123,6 +130,8 @@ private slots:
         for (int y = 9; y <= 11; ++y) world.map().setTile({12, y}, TileType::Stone);
         QVERIFY(world.moveBossForTesting(id, Direction::Right));
         for (int y = 9; y <= 11; ++y) QCOMPARE(world.map().tileAt({12, y}), TileType::Floor);
+        QVERIFY(world.lastStoneBreakEvent().has_value());
+        QCOMPARE(world.lastStoneBreakEvent()->cells.size(), std::size_t(3));
     }
 
     void bossAreaIsAnEightTileGridCircle()
@@ -158,6 +167,9 @@ private slots:
         QCOMPARE(world.player().hp, 950);
         world.tick(1);
         QCOMPARE(world.player().hp, 850);
+        QVERIFY(world.lastCombatEvent().has_value());
+        QCOMPARE(world.lastCombatEvent()->attackerId, id);
+        QCOMPARE(world.lastCombatEvent()->targetId, world.player().id);
 
         GameWorld lateBossWorld(30, 30);
         lateBossWorld.player().maxHp = lateBossWorld.player().hp = 1000;
@@ -196,6 +208,8 @@ private slots:
         explosion.unlockSkillForTesting(CardEffect::UnlockExplosion);
         explosion.addBossForTesting({12, 10}, 100);
         QVERIFY(explosion.tryPlayerExplosion());
+        QCOMPARE(explosion.bosses().front().hp, 100);
+        explosion.tick(650);
         QCOMPARE(explosion.bosses().front().hp, 80);
         QCOMPARE(explosion.score(), std::int64_t(20));
 

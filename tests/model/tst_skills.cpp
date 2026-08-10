@@ -226,6 +226,8 @@ private slots:
         explosion.player().attackPower = 10;
         explosion.addEnemy({11, 10});
         QVERIFY(explosion.tryPlayerExplosion());
+        QCOMPARE(explosion.enemies().front().hp, 30);
+        explosion.tick(650);
         QCOMPARE(explosion.enemies().front().hp, 10);
 
         GameWorld dash(20, 5);
@@ -237,6 +239,104 @@ private slots:
         QCOMPARE(dash.enemies().front().hp, 10);
     }
 
+    void flashBombIsAnIndependentDelayedObjectThatCannotHarmPlayerFaction()
+    {
+        GameWorld world(20, 20);
+        world.setPlayerPosition({10, 10});
+        world.unlockSkillForTesting(CardEffect::UnlockExplosion);
+        world.player().attackPower = 10;
+        world.player().hp = 200;
+        const int enemyId = world.addEnemy({11, 10});
+        world.enemyByIdForTesting(enemyId).maxHp = world.enemyByIdForTesting(enemyId).hp = 100;
+        const int allyId = world.addAllyForTesting({10, 11});
+        world.allyByIdForTesting(allyId).maxHp = world.allyByIdForTesting(allyId).hp = 100;
+
+        QVERIFY(world.tryPlayerExplosion());
+        QVERIFY(!world.tryPlayerExplosion());
+        QVERIFY(world.lastFlashBombCastEvent().has_value());
+        QVERIFY(!world.lastFlashBombDetonationEvent().has_value());
+        const FlashBombCastEvent cast = *world.lastFlashBombCastEvent();
+        QCOMPARE(cast.objectId, 1);
+        QCOMPARE(cast.origin, Point({10, 10}));
+        QCOMPARE(cast.centers, std::vector<Point>({Point{10, 10}}));
+        QCOMPARE(cast.range, 1);
+        QVERIFY(!cast.evolved);
+        QCOMPARE(cast.fuseMs, 650);
+        QCOMPARE(world.enemyByIdForTesting(enemyId).hp, 100);
+
+        world.tick(649);
+        QCOMPARE(world.enemyByIdForTesting(enemyId).hp, 100);
+        QVERIFY(!world.lastFlashBombDetonationEvent().has_value());
+        world.tick(1);
+
+        QCOMPARE(world.enemyByIdForTesting(enemyId).hp, 80);
+        QCOMPARE(world.player().hp, 200);
+        QCOMPARE(world.allyByIdForTesting(allyId).hp, 100);
+        QVERIFY(std::none_of(world.recentCombatEvents().begin(),
+                             world.recentCombatEvents().end(),
+                             [&](const CombatEvent &event) {
+            return event.attackerId == world.player().id;
+        }));
+        QVERIFY(world.lastFlashBombDetonationEvent().has_value());
+        const FlashBombDetonationEvent detonation = *world.lastFlashBombDetonationEvent();
+        QCOMPARE(detonation.objectId, cast.objectId);
+        QCOMPARE(detonation.centers, cast.centers);
+        QCOMPARE(detonation.range, cast.range);
+        QCOMPARE(detonation.evolved, cast.evolved);
+    }
+
+    void evolvedFlashBombCastHasFiveFixedCenters()
+    {
+        GameWorld world(30, 30);
+        world.setPlayerPosition({10, 10});
+        world.unlockSkillForTesting(CardEffect::UnlockExplosion);
+        world.evolveForTesting(EvolutionId::ArtIsExplosion);
+        world.map().setTile({10, 9}, TileType::Stone);
+
+        QVERIFY(world.tryPlayerExplosion());
+        const FlashBombCastEvent cast = *world.lastFlashBombCastEvent();
+        QVERIFY(cast.evolved);
+        QCOMPARE(cast.centers.size(), std::size_t(5));
+        QCOMPARE(cast.centers[0], Point({10, 10}));
+        QCOMPARE(cast.centers[1], Point({12, 10}));
+        QCOMPARE(cast.centers[2], Point({8, 10}));
+        QCOMPARE(cast.centers[3], Point({10, 12}));
+        QCOMPARE(cast.centers[4], Point({10, 8}));
+
+        world.setPlayerPosition({20, 20});
+        world.tick(650);
+        QCOMPARE(world.lastFlashBombDetonationEvent()->centers, cast.centers);
+        QVERIFY(world.lastStoneBreakEvent().has_value());
+        QVERIFY(std::find(world.lastStoneBreakEvent()->cells.begin(),
+                          world.lastStoneBreakEvent()->cells.end(),
+                          Point{10, 9}) != world.lastStoneBreakEvent()->cells.end());
+    }
+
+    void choosingArtIsExplosionUpdatesStateAndNextCast()
+    {
+        GameWorld world(30, 30, 37u);
+        world.initializeEncounter(0);
+        world.unlockSkillForTesting(CardEffect::UnlockExplosion);
+        advanceTo(world, 10);
+
+        const auto evolution = std::find_if(world.pendingSkillOptions().begin(),
+                                            world.pendingSkillOptions().end(),
+                                            [](const SkillCard &card) {
+            return card.effect == CardEffect::EvolveArtIsExplosion;
+        });
+        QVERIFY(evolution != world.pendingSkillOptions().end());
+        QVERIFY(evolution->selectable);
+        QVERIFY(world.chooseSkillUpgrade(evolution->id));
+        QVERIFY(world.skills().artIsExplosion);
+        QVERIFY(world.hasAdvancedExplosion());
+        QCOMPARE(world.explosionDamageMultiplier(), BalanceConfig::evolvedExplosionMultiplier);
+
+        QVERIFY(world.tryPlayerExplosion());
+        const FlashBombCastEvent cast = *world.lastFlashBombCastEvent();
+        QVERIFY(cast.evolved);
+        QCOMPARE(cast.centers.size(), std::size_t(5));
+    }
+
     void skillMultiplierCleanupPreservesAttackGainedFromLevelUp()
     {
         GameWorld explosion(10, 10);
@@ -246,6 +346,7 @@ private slots:
         const int explosionEnemy = explosion.addEnemy({3, 2});
         explosion.enemyByIdForTesting(explosionEnemy).hp = 1;
         QVERIFY(explosion.tryPlayerExplosion());
+        explosion.tick(650);
         QCOMPARE(explosion.playerLevel(), 2);
         QCOMPARE(explosion.player().attackPower, 21);
 
@@ -286,6 +387,9 @@ private slots:
         world.map().setTile({14, 10}, TileType::Stone);
 
         QVERIFY(world.tryPlayerExplosion());
+        QCOMPARE(world.map().tileAt({11, 10}), TileType::Stone);
+        QCOMPARE(world.map().tileAt({13, 10}), TileType::Stone);
+        world.tick(650);
         QCOMPARE(world.map().tileAt({11, 10}), TileType::Floor);
         QCOMPARE(world.map().tileAt({13, 10}), TileType::Floor);
         QCOMPARE(world.map().tileAt({14, 10}), TileType::Stone);
@@ -369,6 +473,7 @@ private slots:
         const int explosionEnemy = explosion.addEnemy({3, 2});
         explosion.enemyByIdForTesting(explosionEnemy).hp = 1;
         QVERIFY(explosion.tryPlayerExplosion());
+        explosion.tick(650);
         QCOMPARE(explosion.allies().size(), std::size_t(1));
 
         GameWorld dash(10, 5);
@@ -431,6 +536,33 @@ private slots:
         world.stepAllyAiForTesting(allyId);
         QCOMPARE(world.enemyByIdForTesting(enemyId).hp, 25);
         QCOMPARE(world.score(), std::int64_t(5));
+    }
+
+    void allyRoutesAroundAnOccupiedBestStepInsteadOfFreezing()
+    {
+        GameWorld world(12, 8);
+        const int movingAlly = world.addAllyForTesting({2, 2});
+        world.addAllyForTesting({3, 2});
+        world.addEnemy({6, 2});
+
+        world.stepAllyAiForTesting(movingAlly);
+        QVERIFY(world.allyByIdForTesting(movingAlly).position != Point({2, 2}));
+        QCOMPARE(world.allyByIdForTesting(movingAlly).position, Point({2, 1}));
+    }
+
+    void allyAttackPublishesCombatEventForAnimation()
+    {
+        GameWorld world(12, 8);
+        const int allyId = world.addAllyForTesting({2, 2});
+        const int enemyId = world.addEnemy({3, 2});
+        world.enemyByIdForTesting(enemyId).hp = 100;
+
+        world.stepAllyAiForTesting(allyId);
+
+        QVERIFY(world.lastCombatEvent().has_value());
+        QCOMPARE(world.lastCombatEvent()->attackerId, allyId);
+        QCOMPARE(world.lastCombatEvent()->targetId, enemyId);
+        QCOMPARE(world.lastCombatEvent()->direction, Direction::Right);
     }
 
     void allyCanTargetBossAndAddScore()

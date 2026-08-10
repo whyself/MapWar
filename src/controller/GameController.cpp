@@ -1,3 +1,7 @@
+/**
+ * 实现 QML 门面：转发玩家操作、把模型数据转换为 QVariant 快照、发出 stateChanged，并持久化前三名通关记录。
+ */
+
 #include "GameController.h"
 
 #include "SnapshotMapper.h"
@@ -18,6 +22,7 @@ GameController::GameController(quint32 mapSeed, QObject *parent)
     , m_world(300, 300, mapSeed)
     , m_mapSeed(mapSeed)
 {
+    // 默认构造使用随机种子；带种子的构造用于测试和复现同一张地图。
     seedPrototypeWorld();
 }
 
@@ -71,6 +76,11 @@ double GameController::experienceMultiplier() const
     return m_world.experienceMultiplier();
 }
 
+double GameController::damageMultiplier() const
+{
+    return m_world.damageMultiplier();
+}
+
 int GameController::elapsedMs() const
 {
     return m_world.elapsedMs();
@@ -113,6 +123,7 @@ void GameController::moveRight()
 
 void GameController::update(int deltaMs)
 {
+    // QML 的定时器只负责提供时间增量，所有模拟顺序由 GameWorld 决定。
     m_world.tick(deltaMs);
     recordVictoryIfNeeded();
     emit stateChanged();
@@ -148,6 +159,11 @@ QVariantMap GameController::lastCombatEvent() const
     return SnapshotMapper::combatEvent(m_world);
 }
 
+QVariantList GameController::combatEventsSince(int sequence) const
+{
+    return SnapshotMapper::combatEventsSince(m_world, sequence);
+}
+
 QVariantMap GameController::lastDashEvent() const
 {
     return SnapshotMapper::dashEvent(m_world);
@@ -161,6 +177,16 @@ QVariantMap GameController::lastDeathEvent() const
 QVariantMap GameController::lastRetributionEvent() const
 {
     return SnapshotMapper::retributionEvent(m_world);
+}
+
+QVariantMap GameController::lastFlashBombCastEvent() const
+{
+    return SnapshotMapper::flashBombCastEvent(m_world);
+}
+
+QVariantMap GameController::lastFlashBombDetonationEvent() const
+{
+    return SnapshotMapper::flashBombDetonationEvent(m_world);
 }
 
 int GameController::upgradeCost(const QString &type) const
@@ -225,6 +251,21 @@ QVariantList GameController::bossAttackTelegraphs() const
     return SnapshotMapper::bossAttackTelegraphs(m_world);
 }
 
+QVariantMap GameController::lastBossArrivalEvent() const
+{
+    return SnapshotMapper::bossArrivalEvent(m_world);
+}
+
+QVariantMap GameController::lastBossLandingEvent() const
+{
+    return SnapshotMapper::bossLandingEvent(m_world);
+}
+
+QVariantMap GameController::lastStoneBreakEvent() const
+{
+    return SnapshotMapper::stoneBreakEvent(m_world);
+}
+
 bool GameController::explosion()
 {
     const bool exploded = m_world.tryPlayerExplosion();
@@ -274,12 +315,25 @@ bool GameController::dash(Direction direction)
 
 void GameController::startNewGame(double experienceMultiplier)
 {
+    startNewGame(experienceMultiplier, 1, 1.0);
+}
+
+void GameController::startNewGame(double experienceMultiplier, int openingDrawCount)
+{
+    startNewGame(experienceMultiplier, openingDrawCount, 1.0);
+}
+
+void GameController::startNewGame(double experienceMultiplier, int openingDrawCount,
+                                  double damageMultiplier)
+{
+    // 每局重新生成种子和世界，倍率属于本局配置，不污染上一局状态。
     m_mapSeed = QRandomGenerator::global()->generate();
     m_world = GameWorld(300, 300, m_mapSeed);
     m_world.setExperienceMultiplier(experienceMultiplier);
+    m_world.setDamageMultiplier(damageMultiplier);
     m_victoryRecorded = false;
     m_victoryCompletedAt.clear();
-    seedPrototypeWorld();
+    seedPrototypeWorld(openingDrawCount);
     emit stateChanged();
 }
 
@@ -303,6 +357,7 @@ QVariantList GameController::topScores() const
 
 void GameController::recordVictoryIfNeeded()
 {
+    // 胜利状态可能在攻击、爆炸或 tick 中产生；用标记确保只写入一次记录。
     if (!m_world.isVictory() || m_victoryRecorded) return;
     m_victoryRecorded = true;
     m_victoryCompletedAt = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
@@ -364,8 +419,9 @@ UpgradeType GameController::upgradeTypeFromString(const QString &type)
     return UpgradeType::DashCooldown;
 }
 
-void GameController::seedPrototypeWorld()
+void GameController::seedPrototypeWorld(int openingDrawCount)
 {
+    // 原型地图采用确定性伪随机石块，再清理出生点周围区域，最后创建初始遭遇。
     TileMap &map = m_world.map();
     QRandomGenerator random(m_mapSeed);
     for (int y = 0; y < map.height(); ++y) {
@@ -383,5 +439,5 @@ void GameController::seedPrototypeWorld()
         }
     }
 
-    m_world.initializeEncounter();
+    m_world.initializeEncounter(openingDrawCount);
 }

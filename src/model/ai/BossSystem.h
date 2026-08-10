@@ -1,3 +1,7 @@
+/**
+ * 声明 Boss 专用几何辅助，例如圆形范围预警区域。
+ */
+
 #pragma once
 
 #include <vector>

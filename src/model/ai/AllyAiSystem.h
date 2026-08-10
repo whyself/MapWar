@@ -1,3 +1,7 @@
+/**
+ * 声明重生盟友朝目标跟随和攻击时的移动选择。
+ */
+
 #pragma once
 
 #include <functional>

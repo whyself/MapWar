@@ -1,6 +1,13 @@
+/**
+ * 通过工厂函数创建玩家、敌人、盟友和 Boss，并填充各自的战斗属性、计时器和表现状态默认值。
+ */
+
 #include "Unit.h"
 
 #include "model/progression/BalanceConfig.h"
+
+static_assert(BalanceConfig::bossSize % 2 == 1,
+              "Boss footprint must have one unambiguous center tile");
 
 Unit Unit::createPlayer(int id, Point position)
 {
@@ -52,6 +59,7 @@ Unit Unit::createBoss(int id, Point position, int maxHp)
     unit.experienceReward = 0;
     unit.attackPower = BalanceConfig::bossAttackPower;
     unit.bossAreaDamage = BalanceConfig::bossAreaDamageForMaxHp(maxHp);
+    unit.bossEntryDurationMs = BalanceConfig::bossEntryDurationMs;
     unit.attackCooldownMs = BalanceConfig::bossContactCooldownMs;
     unit.moveCooldownMs = BalanceConfig::bossMoveCooldownMs;
     return unit;

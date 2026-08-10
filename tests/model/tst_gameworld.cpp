@@ -1,5 +1,6 @@
 #include <QtTest/QtTest>
 
+#include "model/ai/EnemyAiSystem.h"
 #include "model/progression/BalanceConfig.h"
 #include "model/world/GameWorld.h"
 
@@ -7,6 +8,32 @@ class GameWorldTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void enemyWaitsInsteadOfSideSteppingAroundAnOccupiedBestRoute()
+    {
+        TileMap map(10, 10);
+        const Unit enemy = Unit::createEnemy(1, {2, 2});
+        const Unit player = Unit::createPlayer(2, {6, 2});
+
+        const Point step = EnemyAiSystem::chooseGreedyStep(
+            enemy, player, map, [](Point point) { return point == Point({3, 2}); });
+
+        QCOMPARE(step, enemy.position);
+    }
+
+    void enemyCanStillRouteAroundAStone()
+    {
+        TileMap map(10, 10);
+        map.setTile({3, 2}, TileType::Stone);
+        const Unit enemy = Unit::createEnemy(1, {2, 2});
+        const Unit player = Unit::createPlayer(2, {6, 2});
+
+        const Point step = EnemyAiSystem::chooseGreedyStep(
+            enemy, player, map, [](Point) { return false; });
+
+        QVERIFY(step != enemy.position);
+        QCOMPARE(step, Point({2, 1}));
+    }
+
     void playerMovesAndAttacksOnTheGrid()
     {
         GameWorld world(10, 10);
@@ -18,6 +45,26 @@ private slots:
         QVERIFY(world.tryPlayerAction(Direction::Right));
         QCOMPARE(world.enemyByIdForTesting(id).hp, 10);
         QCOMPARE(world.score(), std::int64_t(20));
+    }
+
+    void damageMultiplierScalesPlayerOutputOnly()
+    {
+        GameWorld outgoing(10, 10);
+        outgoing.setPlayerPosition({2, 2});
+        outgoing.player().attackPower = 10;
+        outgoing.setDamageMultiplier(2.0);
+        const int targetId = outgoing.addEnemy({3, 2});
+        outgoing.enemyByIdForTesting(targetId).hp = 100;
+
+        QVERIFY(outgoing.tryPlayerAction(Direction::Right));
+        QCOMPARE(outgoing.enemyByIdForTesting(targetId).hp, 80);
+
+        GameWorld incoming(10, 10);
+        incoming.setDamageMultiplier(2.0);
+        const int attackerId = incoming.addEnemy({0, 0});
+        const int hpBefore = incoming.player().hp;
+        incoming.damagePlayerForTesting(attackerId, 10);
+        QCOMPARE(incoming.player().hp, hpBefore - 10);
     }
 
     void normalEnemyPopulationUsesModerateCurve()
@@ -65,6 +112,23 @@ private slots:
         QVERIFY(world.isUpgradeChoicePending());
         QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
         for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(!card.isEvolution);
+    }
+
+    void adjacentEnemiesPublishEveryAttackInTheSameTick()
+    {
+        GameWorld world(12, 12);
+        world.setPlayerPosition({6, 6});
+        world.addEnemy({6, 5});
+        world.addEnemy({6, 7});
+        world.addEnemy({5, 6});
+        world.addEnemy({7, 6});
+
+        const int hpBefore = world.player().hp;
+        world.tick(250);
+        world.tick(250);
+
+        QCOMPARE(world.player().hp, hpBefore - 4 * BalanceConfig::enemyAttackAtDifficulty(0));
+        QCOMPARE(world.recentCombatEvents().size(), std::size_t(4));
     }
 
     void playerCanRespawnAndDeathCountOnlyMarksTransitions()

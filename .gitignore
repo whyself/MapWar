@@ -26,3 +26,10 @@ compile_commands.json
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local API credentials
+.env.paint
+
+# Python caches used by local skills
+__pycache__/
+*.pyc

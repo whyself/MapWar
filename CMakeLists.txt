@@ -36,11 +36,41 @@ set_source_files_properties(src/view/Main.qml PROPERTIES
 set_source_files_properties(src/view/GameScene.qml PROPERTIES
     QT_RESOURCE_ALIAS GameScene.qml
 )
+set_source_files_properties(src/view/BattleArt.js PROPERTIES
+    QT_RESOURCE_ALIAS BattleArt.js
+)
 set_source_files_properties(src/view/components/HudPanel.qml PROPERTIES
     QT_RESOURCE_ALIAS components/HudPanel.qml
 )
+set_source_files_properties(src/view/components/CyberPanel.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/CyberPanel.qml
+)
+set_source_files_properties(src/view/components/CyberProgressBar.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/CyberProgressBar.qml
+)
+set_source_files_properties(src/view/components/TopRunStatus.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/TopRunStatus.qml
+)
+set_source_files_properties(src/view/components/CombatCorePanel.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/CombatCorePanel.qml
+)
+set_source_files_properties(src/view/components/SkillModuleRow.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/SkillModuleRow.qml
+)
+set_source_files_properties(src/view/components/CombatModulesPanel.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/CombatModulesPanel.qml
+)
+set_source_files_properties(src/view/components/TalentNode.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/TalentNode.qml
+)
+set_source_files_properties(src/view/components/TalentMatrix.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/TalentMatrix.qml
+)
 set_source_files_properties(src/view/components/SkillCardOverlay.qml PROPERTIES
     QT_RESOURCE_ALIAS components/SkillCardOverlay.qml
+)
+set_source_files_properties(src/view/components/IceSkillCard.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/IceSkillCard.qml
 )
 set_source_files_properties(src/view/components/BossHealthBar.qml PROPERTIES
     QT_RESOURCE_ALIAS components/BossHealthBar.qml
@@ -57,6 +87,126 @@ set_source_files_properties(src/view/components/StartMenu.qml PROPERTIES
 set_source_files_properties(src/view/components/VictoryOverlay.qml PROPERTIES
     QT_RESOURCE_ALIAS components/VictoryOverlay.qml
 )
+set_source_files_properties(src/view/components/FrostMenuButton.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/FrostMenuButton.qml
+)
+set_source_files_properties(src/view/components/FrostGroupBox.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/FrostGroupBox.qml
+)
+set_source_files_properties(src/view/components/FrostSlider.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/FrostSlider.qml
+)
+set_source_files_properties(src/view/components/MetalText.qml PROPERTIES
+    QT_RESOURCE_ALIAS components/MetalText.qml
+)
+set_source_files_properties(src/view/assets/characters/hero-idle-4dir-v2.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/hero-idle-4dir-v2.png
+)
+set_source_files_properties(src/view/assets/characters/hero-move-4dir-v2.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/hero-move-4dir-v2.png
+)
+set_source_files_properties(src/view/assets/characters/hero-attack-4dir-v3.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/hero-attack-4dir-v3.png
+)
+set_source_files_properties(src/view/assets/characters/hero-dash-4dir-v4.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/hero-dash-4dir-v4.png
+)
+set_source_files_properties(src/view/assets/effects/flash-bomb-object-strip-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/effects/flash-bomb-object-strip-v1.png
+)
+set_source_files_properties(src/view/assets/effects/boss-entry-strip-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/effects/boss-entry-strip-v1.png
+)
+set_source_files_properties(src/view/assets/effects/stone-break-strip-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/effects/stone-break-strip-v1.png
+)
+set_source_files_properties(src/view/assets/effects/stone-break-boulder-strip-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/effects/stone-break-boulder-strip-v1.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-move-strip-v2.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-strip-v2.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-attack-strip-v2.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-strip-v2.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-move-down-strip-v3.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-down-strip-v3.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-move-up-strip-v3.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-up-strip-v3.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-attack-down-strip-v3.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-down-strip-v3.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-attack-up-strip-v3.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-up-strip-v3.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-move-strip-v2-poison-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-strip-v2-poison-v1.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-move-down-strip-v3-poison-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-down-strip-v3-poison-v1.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-move-up-strip-v3-poison-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-up-strip-v3-poison-v1.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-attack-strip-v2-poison-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-strip-v2-poison-v1.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-attack-down-strip-v3-poison-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-down-strip-v3-poison-v1.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-attack-up-strip-v3-poison-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-up-strip-v3-poison-v1.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-death-strip-v3.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-death-strip-v3.png
+)
+set_source_files_properties(src/view/assets/characters/slime-enemy-death-back-strip-v4.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-enemy-death-back-strip-v4.png
+)
+set_source_files_properties(src/view/assets/characters/slime-reanimated-move-4dir-v3.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-reanimated-move-4dir-v3.png
+)
+set_source_files_properties(src/view/assets/characters/slime-reanimated-attack-4dir-v4.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/characters/slime-reanimated-attack-4dir-v4.png
+)
+set_source_files_properties(src/view/assets/menu/start-menu-poster-ice-sea-soda-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/menu/start-menu-poster-ice-sea-soda-v1.png
+)
+set_source_files_properties(src/view/assets/menu/menu-title-metallic-silver-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/menu/menu-title-metallic-silver-v1.png
+)
+set_source_files_properties(src/view/assets/menu/labels/menu-label-start-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-start-v1.png
+)
+set_source_files_properties(src/view/assets/menu/labels/menu-label-difficulty-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-difficulty-v1.png
+)
+set_source_files_properties(src/view/assets/menu/labels/menu-label-media-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-media-v1.png
+)
+set_source_files_properties(src/view/assets/menu/labels/menu-label-records-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-records-v1.png
+)
+set_source_files_properties(src/view/assets/menu/labels/menu-label-exit-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-exit-v1.png
+)
+set_source_files_properties(src/view/assets/menu/labels/menu-label-back-v1.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-back-v1.png
+)
+set_source_files_properties(src/view/assets/fonts/NotoSansSC-VF.ttf PROPERTIES
+    QT_RESOURCE_ALIAS assets/fonts/NotoSansSC-VF.ttf
+)
+set_source_files_properties(src/view/assets/map/terrain-ai-grass-v2.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/map/terrain-ai-grass-v2.png
+)
+set_source_files_properties(src/view/assets/map/obstacle-ai-split-rock-v2.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/map/obstacle-ai-split-rock-v2.png
+)
+set_source_files_properties(src/view/assets/map/obstacle-ai-boulder-cluster-v2.png PROPERTIES
+    QT_RESOURCE_ALIAS assets/map/obstacle-ai-boulder-cluster-v2.png
+)
 
 qt_add_qml_module(MapWar
     URI MapWar
@@ -64,13 +214,64 @@ qt_add_qml_module(MapWar
     QML_FILES
         src/view/Main.qml
         src/view/GameScene.qml
+        src/view/BattleArt.js
         src/view/components/HudPanel.qml
+        src/view/components/CyberPanel.qml
+        src/view/components/CyberProgressBar.qml
+        src/view/components/TopRunStatus.qml
+        src/view/components/CombatCorePanel.qml
+        src/view/components/SkillModuleRow.qml
+        src/view/components/CombatModulesPanel.qml
+        src/view/components/TalentNode.qml
+        src/view/components/TalentMatrix.qml
         src/view/components/SkillCardOverlay.qml
+        src/view/components/IceSkillCard.qml
         src/view/components/BossHealthBar.qml
         src/view/components/PauseOverlay.qml
         src/view/components/GameOverOverlay.qml
         src/view/components/StartMenu.qml
         src/view/components/VictoryOverlay.qml
+        src/view/components/FrostMenuButton.qml
+        src/view/components/FrostGroupBox.qml
+        src/view/components/FrostSlider.qml
+        src/view/components/MetalText.qml
+    RESOURCES
+        src/view/assets/characters/hero-idle-4dir-v2.png
+        src/view/assets/characters/hero-move-4dir-v2.png
+        src/view/assets/characters/hero-attack-4dir-v3.png
+        src/view/assets/characters/hero-dash-4dir-v4.png
+        src/view/assets/effects/flash-bomb-object-strip-v1.png
+        src/view/assets/effects/boss-entry-strip-v1.png
+        src/view/assets/effects/stone-break-strip-v1.png
+        src/view/assets/effects/stone-break-boulder-strip-v1.png
+        src/view/assets/characters/slime-enemy-move-strip-v2.png
+        src/view/assets/characters/slime-enemy-attack-strip-v2.png
+        src/view/assets/characters/slime-enemy-move-down-strip-v3.png
+        src/view/assets/characters/slime-enemy-move-up-strip-v3.png
+        src/view/assets/characters/slime-enemy-attack-down-strip-v3.png
+        src/view/assets/characters/slime-enemy-attack-up-strip-v3.png
+        src/view/assets/characters/slime-enemy-move-strip-v2-poison-v1.png
+        src/view/assets/characters/slime-enemy-move-down-strip-v3-poison-v1.png
+        src/view/assets/characters/slime-enemy-move-up-strip-v3-poison-v1.png
+        src/view/assets/characters/slime-enemy-attack-strip-v2-poison-v1.png
+        src/view/assets/characters/slime-enemy-attack-down-strip-v3-poison-v1.png
+        src/view/assets/characters/slime-enemy-attack-up-strip-v3-poison-v1.png
+        src/view/assets/characters/slime-enemy-death-strip-v3.png
+        src/view/assets/characters/slime-enemy-death-back-strip-v4.png
+        src/view/assets/characters/slime-reanimated-move-4dir-v3.png
+        src/view/assets/characters/slime-reanimated-attack-4dir-v4.png
+        src/view/assets/menu/start-menu-poster-ice-sea-soda-v1.png
+        src/view/assets/menu/menu-title-metallic-silver-v1.png
+        src/view/assets/menu/labels/menu-label-start-v1.png
+        src/view/assets/menu/labels/menu-label-difficulty-v1.png
+        src/view/assets/menu/labels/menu-label-media-v1.png
+        src/view/assets/menu/labels/menu-label-records-v1.png
+        src/view/assets/menu/labels/menu-label-exit-v1.png
+        src/view/assets/menu/labels/menu-label-back-v1.png
+        src/view/assets/fonts/NotoSansSC-VF.ttf
+        src/view/assets/map/terrain-ai-grass-v2.png
+        src/view/assets/map/obstacle-ai-split-rock-v2.png
+        src/view/assets/map/obstacle-ai-boulder-cluster-v2.png
 )
 
 target_link_libraries(MapWar

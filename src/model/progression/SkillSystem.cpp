@@ -1,3 +1,7 @@
+/**
+ * 根据当前技能状态生成基础/进化卡池，并把选中的卡牌效果应用到 PlayerSkillState。
+ */
+
 #include "SkillSystem.h"
 
 #include <algorithm>

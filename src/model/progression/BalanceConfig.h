@@ -1,3 +1,7 @@
+/**
+ * 集中保存平衡参数：玩家成长、敌人缩放、冷却、技能数值、刷怪节奏和 Boss 等级阈值。
+ */
+
 #pragma once
 
 #include <algorithm>
@@ -54,6 +58,7 @@ constexpr double dashMultiplier = 2.0;
 constexpr double piercingLanceMultiplier = 5.0;
 
 constexpr int bossSize = 3;
+constexpr int bossEntryDurationMs = 900;
 constexpr int bossMoveCooldownMs = 1200;
 constexpr int bossAttackPower = 100;
 constexpr int bossContactCooldownMs = 1200;
@@ -67,8 +72,8 @@ constexpr int level50BossHp = 10000;
 constexpr int level100BossHp = 50000;
 constexpr int eliteDifficultyBonus = 10;
 constexpr int eliteWaveSize = 20;
-constexpr int eliteMoveSpeedMultiplier = 3;
-constexpr int eliteAttackMultiplier = 3;
+constexpr int eliteMoveSpeedMultiplier = 1;
+constexpr int eliteAttackMultiplier = 1;
 
 inline int interpolateCooldown(int level, int initialValue, int minimumValue)
 {

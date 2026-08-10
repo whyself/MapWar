@@ -1,6 +1,11 @@
+/**
+ * 定义单位身份、阵营/种类、战斗数值、冷却状态、中毒状态及 Boss 预警状态。
+ */
+
 #pragma once
 
 #include "Point.h"
+#include "Direction.h"
 
 enum class Faction { Player, Hostile };
 enum class UnitKind { Player, NormalEnemy, EliteEnemy, Ally, Boss };
@@ -22,6 +27,7 @@ struct Unit
     int ownerId = 0;
     int footprintSize = 1;
     Point position;
+    Direction facingDirection = Direction::Down;
     int hp = 1;
     int maxHp = 1;
     int level = 1;
@@ -40,6 +46,8 @@ struct Unit
     int bossAreaCooldownRemainingMs = 3500;
     int bossAreaWindupRemainingMs = 0;
     int bossAreaDamage = 0;
+    int bossEntryRemainingMs = 0;
+    int bossEntryDurationMs = 0;
     int bossContactCooldownRemainingMs = 0;
     int bossContactWindupRemainingMs = 0;
     int bossContactTargetId = 0;

@@ -1,3 +1,7 @@
+/**
+ * 定义地块类型和网格 API。TileMap 只拥有地形，不拥有单位或占用信息。
+ */
+
 #pragma once
 
 #include <vector>

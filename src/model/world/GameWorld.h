@@ -1,9 +1,14 @@
+/**
+ * 权威游戏状态和模拟 API：地形、单位、计时器、成长、技能、事件以及胜负状态都由此管理。
+ */
+
 #pragma once
 
 #include <map>
 #include <cstdint>
 #include <optional>
 #include <random>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -37,6 +42,7 @@ struct DeathEvent
     int sequence = 0;
     int unitId = 0;
     Point position;
+    bool ordinaryEnemy = false;
 };
 
 struct RetributionEvent
@@ -47,11 +53,56 @@ struct RetributionEvent
     Point attackerPosition;
 };
 
+struct FlashBombCastEvent
+{
+    int sequence = 0;
+    int objectId = 0;
+    Point origin;
+    std::vector<Point> centers;
+    int range = 0;
+    bool evolved = false;
+    int fuseMs = 0;
+};
+
+struct FlashBombDetonationEvent
+{
+    int sequence = 0;
+    int objectId = 0;
+    Point origin;
+    std::vector<Point> centers;
+    int range = 0;
+    bool evolved = false;
+};
+
+struct StoneBreakEvent
+{
+    int sequence = 0;
+    std::vector<Point> cells;
+};
+
 struct BossAttackTelegraph
 {
     int bossId = 0;
     std::vector<Point> cells;
     int remainingMs = 0;
+};
+
+struct BossArrivalEvent
+{
+    int sequence = 0;
+    int bossId = 0;
+    Point position;
+    int durationMs = 0;
+};
+
+struct BossLandingEvent
+{
+    int sequence = 0;
+    int bossId = 0;
+    Point position;
+    int radius = 0;
+    int damage = 0;
+    std::vector<Point> destroyedStoneCells;
 };
 
 enum class UpgradeType
@@ -77,6 +128,8 @@ public:
     const std::vector<Unit> &allies() const;
     const std::vector<Unit> &bosses() const;
     const std::vector<BossAttackTelegraph> &bossAttackTelegraphs() const;
+    std::optional<BossArrivalEvent> lastBossArrivalEvent() const;
+    std::optional<BossLandingEvent> lastBossLandingEvent() const;
     std::vector<Point> occupiedCells(const Unit &unit) const;
     int tokens() const;
     void addTokensForTesting(int tokens);
@@ -91,6 +144,8 @@ public:
     int elapsedMs() const;
     double experienceMultiplier() const;
     void setExperienceMultiplier(double multiplier);
+    double damageMultiplier() const;
+    void setDamageMultiplier(double multiplier);
     bool isUpgradeChoicePending() const;
     int dashCooldownMs() const;
     int dashCooldownRemainingMs() const;
@@ -135,7 +190,7 @@ public:
 
     void setPlayerPosition(Point position);
     int addEnemy(Point position);
-    void initializeEncounter();
+    void initializeEncounter(int openingDrawCount = 1);
     bool tryPlayerAction(Direction direction);
     bool tryPlayerDash(Direction direction);
     bool tryPlayerExplosion();
@@ -143,9 +198,13 @@ public:
     std::optional<int> unitAt(Point position) const;
     bool isOccupied(Point position) const;
     std::optional<CombatEvent> lastCombatEvent() const;
+    const std::vector<CombatEvent> &recentCombatEvents() const;
     std::optional<DashEvent> lastDashEvent() const;
     std::optional<DeathEvent> lastDeathEvent() const;
     std::optional<RetributionEvent> lastRetributionEvent() const;
+    std::optional<FlashBombCastEvent> lastFlashBombCastEvent() const;
+    std::optional<FlashBombDetonationEvent> lastFlashBombDetonationEvent() const;
+    std::optional<StoneBreakEvent> lastStoneBreakEvent() const;
 
 private:
     void rebuildOccupancy();
@@ -153,6 +212,9 @@ private:
     void recordDashEvent(Point start, Point end, Direction direction, bool hitEnemy);
     void recordDeathEvent(const Unit &unit);
     void recordRetributionEvent(const Unit &attacker);
+    void recordStoneBreakEvent(const std::vector<Point> &cells);
+    void updatePendingFlashBomb(int deltaMs);
+    void detonateFlashBomb();
     void markPlayerDead();
     void updateEnemySpawning(int deltaMs);
     bool spawnScaledEnemy();
@@ -165,13 +227,16 @@ private:
     void awardExperience(int amount);
     void applyLevelUp();
     void createSkillUpgradeChoices();
+    void createBaseSkillUpgradeChoices();
     void applySkillUpgrade(const SkillCard &option);
     void addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage);
     void reanimateEnemy(const Unit &enemy);
     void handleEnemyDeath(const Unit &enemy, UnitKind killerKind);
     void handleBossDeath(const Unit &boss);
-    bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction);
-    bool damageBoss(Unit &attacker, Unit &boss, Direction direction);
+    bool damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy, Direction direction,
+                     bool recordAttackEvent = true);
+    bool damageBoss(Unit &attacker, Unit &boss, Direction direction,
+                    bool recordAttackEvent = true);
     int damagePlayer(Unit &attacker, int attemptedDamage);
     void updatePoisons(int deltaMs);
     void updateAllies(int deltaMs);
@@ -179,6 +244,8 @@ private:
     void updateBosses(int deltaMs);
     void spawnBossForReachedLevel();
     bool spawnBoss(int maxHp);
+    void landBoss(Unit &boss);
+    void pushUnitsFromBoss(const Unit &boss, const std::vector<Point> &cells);
     bool moveBoss(Unit &boss, Direction direction);
     void startBossAreaAttack(Unit &boss);
     void applyBossAreaAttack(Unit &boss);
@@ -201,6 +268,12 @@ private:
     int m_nextDashEventSequence = 1;
     int m_nextDeathEventSequence = 1;
     int m_nextRetributionEventSequence = 1;
+    int m_nextFlashBombObjectId = 1;
+    int m_nextFlashBombCastEventSequence = 1;
+    int m_nextFlashBombDetonationEventSequence = 1;
+    int m_nextStoneBreakEventSequence = 1;
+    int m_nextBossArrivalEventSequence = 1;
+    int m_nextBossLandingEventSequence = 1;
     int m_dashCooldownMs = 1200;
     int m_dashCooldownRemainingMs = 0;
     int m_dashDistance = 5;
@@ -227,15 +300,34 @@ private:
     int m_elapsedMs = 0;
     double m_experienceMultiplier = 1.0;
     double m_experienceRemainder = 0.0;
+    double m_damageMultiplier = 1.0;
     bool m_victory = false;
     int m_spawnCooldownRemainingMs = 0;
     int m_spawnCursor = 0;
     bool m_openingDrawCreated = false;
+    int m_openingDrawsRemaining = 0;
+    std::set<CardEffect> m_unlockCardsOfferedInCycle;
     PlayerSkillState m_skills;
     std::vector<SkillCard> m_pendingSkillOptions;
     std::optional<CombatEvent> m_lastCombatEvent;
+    std::vector<CombatEvent> m_recentCombatEvents;
     std::optional<DashEvent> m_lastDashEvent;
     std::optional<DeathEvent> m_lastDeathEvent;
     std::optional<RetributionEvent> m_lastRetributionEvent;
+    struct PendingFlashBomb
+    {
+        int objectId = 0;
+        Point origin;
+        std::vector<Point> centers;
+        int range = 0;
+        bool evolved = false;
+        int remainingMs = 0;
+    };
+    std::optional<PendingFlashBomb> m_pendingFlashBomb;
+    std::optional<FlashBombCastEvent> m_lastFlashBombCastEvent;
+    std::optional<FlashBombDetonationEvent> m_lastFlashBombDetonationEvent;
+    std::optional<StoneBreakEvent> m_lastStoneBreakEvent;
+    std::optional<BossArrivalEvent> m_lastBossArrivalEvent;
+    std::optional<BossLandingEvent> m_lastBossLandingEvent;
     std::map<std::pair<int, int>, int> m_occupancy;
 };
