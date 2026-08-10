@@ -1,4 +1,9 @@
 build/
+build-*/
+dist/
+output/
+art_reference/
+.agents/
 
 # CMake generated files outside build directories
 CMakeCache.txt
