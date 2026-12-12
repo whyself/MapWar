@@ -266,6 +266,31 @@ QVariantMap GameController::lastStoneBreakEvent() const
     return SnapshotMapper::stoneBreakEvent(m_world);
 }
 
+bool GameController::redraw()
+{
+    if(!m_world.redraw())return false;
+    emit stateChanged();return true;
+}
+
+bool GameController::melee()
+{
+    if(!m_world.tryMelee())return false;
+    recordVictoryIfNeeded();emit stateChanged();return true;
+}
+
+bool GameController::moonfall()
+{
+    if(!m_world.tryMoonfall())return false;
+    recordVictoryIfNeeded();emit stateChanged();return true;
+}
+
+void GameController::startRun(double xp,int draws,double power,bool practice,bool repeatSeed)
+{
+    startSeededGame(repeatSeed?m_mapSeed:QRandomGenerator::global()->generate(),xp,draws,power);
+    m_world.setPractice(practice);
+    emit stateChanged();
+}
+
 bool GameController::explosion()
 {
     const bool exploded = m_world.tryPlayerExplosion();
@@ -298,7 +323,7 @@ bool GameController::dashRight()
 
 void GameController::act(Direction direction)
 {
-    m_world.tryPlayerAction(direction);
+    if (!m_world.tryPlayerAction(direction)) return;
     recordVictoryIfNeeded();
     emit stateChanged();
 }
@@ -327,7 +352,13 @@ void GameController::startNewGame(double experienceMultiplier, int openingDrawCo
                                   double damageMultiplier)
 {
     // 每局重新生成种子和世界，倍率属于本局配置，不污染上一局状态。
-    m_mapSeed = QRandomGenerator::global()->generate();
+    startSeededGame(QRandomGenerator::global()->generate(), experienceMultiplier, openingDrawCount, damageMultiplier);
+}
+
+void GameController::startSeededGame(quint32 seed, double experienceMultiplier, int openingDrawCount,
+                                     double damageMultiplier)
+{
+    m_mapSeed = seed;
     m_world = GameWorld(300, 300, m_mapSeed);
     m_world.setExperienceMultiplier(experienceMultiplier);
     m_world.setDamageMultiplier(damageMultiplier);
@@ -339,7 +370,7 @@ void GameController::startNewGame(double experienceMultiplier, int openingDrawCo
 
 QVariantList GameController::topScores() const
 {
-    QSettings settings(QStringLiteral("MapWar"), QStringLiteral("MapWar"));
+    QSettings settings;
     QVariantList scores;
     const int count = settings.beginReadArray(QStringLiteral("topScores"));
     for (int i = 0; i < count; ++i) {
@@ -361,6 +392,7 @@ void GameController::recordVictoryIfNeeded()
     if (!m_world.isVictory() || m_victoryRecorded) return;
     m_victoryRecorded = true;
     m_victoryCompletedAt = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+    if (m_world.night().revivals<0) return;
 
     QVariantList scores = topScores();
     QVariantMap current;
@@ -384,7 +416,7 @@ void GameController::recordVictoryIfNeeded()
 
 void GameController::saveTopScores(const QVariantList &scores) const
 {
-    QSettings settings(QStringLiteral("MapWar"), QStringLiteral("MapWar"));
+    QSettings settings;
     settings.remove(QStringLiteral("topScores"));
     settings.beginWriteArray(QStringLiteral("topScores"));
     for (int i = 0; i < scores.size(); ++i) {

@@ -163,6 +163,11 @@ private slots:
         QCOMPARE(world.player().hp, 950);
         QCOMPARE(world.player().poisonDps, 0);
         world.startBossContactForTesting(id, world.player().id);
+        world.tick(350);
+        QCOMPARE(world.player().hp,950); // Out of reach at the end of the windup.
+        auto origin=world.bossByIdForTesting(id).position;
+        world.setPlayerPosition(origin+Point{0,-2});
+        world.startBossContactForTesting(id, world.player().id);
         world.tick(349);
         QCOMPARE(world.player().hp, 950);
         world.tick(1);

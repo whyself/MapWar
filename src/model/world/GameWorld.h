@@ -139,6 +139,9 @@ public:
     int playerExperienceToNextLevel() const;
     std::int64_t score() const;
     int playerDeathCount() const;
+    int killCount() const { return m_kills; }
+    int currentChain() const { return m_elapsedMs - m_lastKillMs <= BalanceConfig::chainWindowMs ? m_chain : 0; }
+    int bestChain() const { return m_bestChain; }
     bool isPlayerDead() const;
     bool isVictory() const;
     int elapsedMs() const;
@@ -184,6 +187,14 @@ public:
     int upgradeLevel(UpgradeType type) const;
     int upgradeCost(UpgradeType type) const;
     bool tryUpgrade(UpgradeType type);
+    const NightState &night() const { return m_night; }
+    bool canRedraw() const;
+    bool redraw();
+    bool evolutionRound() const;
+    bool tryMoonfall();
+    bool tryMelee();
+    void setPractice(bool enabled) {m_night.revivals=enabled ? -1 : 1;}
+    bool canRevive() const {return m_night.revivals!=0;}
     bool chooseSkillUpgrade(int optionId);
     bool skipSkillUpgrade();
     bool respawnPlayer();
@@ -225,9 +236,24 @@ private:
     void spawnEliteWave(Point bossCenter);
     void flushPendingEliteWaves();
     void awardExperience(int amount);
+    void processExperience();
     void applyLevelUp();
     void createSkillUpgradeChoices();
     void createBaseSkillUpgradeChoices();
+    void offerRelics();
+    void settleChoice();
+    void grantRelic(Relic r);
+    void onMelee();
+    void broadcast(PulseKind kind, Point pos, int radius);
+    void pulse(PulseKind kind, Point pos, int radius, double strength);
+    void updateNight(int delta);
+    void updateAltar(int delta);
+    bool imminentDanger() const;
+    bool castPattern(Unit &unit, const Unit &target, int delta);
+    void collectMotes();
+    void scheduleTrap(Unit &caster, Point target);
+    NightState m_night;
+    bool m_evolutionRound=false;
     void applySkillUpgrade(const SkillCard &option);
     void addScoreForPlayerFactionDamage(Faction sourceFaction, int actualDamage);
     void reanimateEnemy(const Unit &enemy);
@@ -293,7 +319,12 @@ private:
     int m_playerExperienceToNextLevel = 20;
     std::int64_t m_score = 0;
     int m_lifestealHealingRemainder = 0;
+    int m_healWindow = -1, m_healedThisSecond = 0;
     int m_playerDeathCount = 0;
+    int m_chain = 0;
+    int m_bestChain = 0;
+    int m_kills = 0;
+    int m_lastKillMs = 0;
     bool m_playerDead = false;
     bool m_upgradeChoicePending = false;
     int m_nextSkillOptionId = 1;

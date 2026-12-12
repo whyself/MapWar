@@ -52,7 +52,7 @@ private slots:
         QVERIFY(SkillSystem::evolutionPool(state)[2].selectable);
     }
 
-    void emptyEvolutionMilestoneDoesNotPauseTheGame()
+    void completedEvolutionPoolFallsBackToBaseUpgrades()
     {
         GameWorld world(10, 10, 9u);
         world.evolveForTesting(EvolutionId::PiercingLance);
@@ -60,23 +60,27 @@ private slots:
         world.evolveForTesting(EvolutionId::Reanimation);
         advanceTo(world, 10);
         QCOMPARE(world.playerLevel(), 10);
-        QVERIFY(!world.isUpgradeChoicePending());
-        QVERIFY(world.pendingSkillOptions().empty());
+        QVERIFY(world.isUpgradeChoicePending());
+        QVERIFY(!world.evolutionRound());
+        QCOMPARE(world.pendingSkillOptions().size(),size_t(3));
     }
 
-    void lockedEvolutionCannotBeChosenAndMilestoneCanBeSkipped()
+    void prerequisitePickRetainsEvolutionCredit()
     {
-        GameWorld world(10, 10, 21u);
-        advanceTo(world, 10);
-        QCOMPARE(world.pendingSkillOptions().size(), std::size_t(3));
-        const auto locked = std::find_if(world.pendingSkillOptions().begin(),
-                                         world.pendingSkillOptions().end(),
-                                         [](const SkillCard &card) { return !card.selectable; });
-        QVERIFY(locked != world.pendingSkillOptions().end());
-        QVERIFY(!world.chooseSkillUpgrade(locked->id));
-        QVERIFY(world.isUpgradeChoicePending());
+        GameWorld world(40,40,21u);
+        advanceTo(world,10);
+        QCOMPARE(world.pendingSkillOptions().size(),size_t(3));
+        auto card=std::find_if(world.pendingSkillOptions().begin(),world.pendingSkillOptions().end(),[](auto &c){return !c.isEvolution;});
+        QVERIFY(card!=world.pendingSkillOptions().end());
+        int id=card->id;
+        QVERIFY(world.chooseSkillUpgrade(id));
+        QVERIFY(!world.chooseSkillUpgrade(id));
+        QCOMPARE(world.night().evolutionCredits,1);
+        advanceTo(world,20);
+        QVERIFY(world.evolutionRound());
         QVERIFY(world.skipSkillUpgrade());
-        QVERIFY(!world.isUpgradeChoicePending());
+        QCOMPARE(world.night().evolutionCredits,0);
+        QCOMPARE(world.night().redraws,3);
     }
 
     void evolutionChoicesShrinkFromThreeToTwoToOne()

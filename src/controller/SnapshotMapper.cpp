@@ -10,6 +10,21 @@
 #include "model/progression/BalanceConfig.h"
 
 namespace {
+struct RelicText {const char *name;const char *icon;const char *hint;const char *detail;};
+RelicText describe(Relic r) {
+    switch(r) {
+    case Relic::Blood: return {"赤月誓约","vitality","直击伤害提高 45%","代价 · 承受伤害提高 35%"};
+    case Relic::Echo: return {"余烬回响","blast","解锁爆炸，中心追加二段","0.48 秒后再炸 2.5 倍伤害"};
+    case Relic::Gale: return {"疾风双刃","mobility","普攻更快触发环斩","每 3 击  →  每 2 击"};
+    case Relic::Rime: return {"霜华印","toxin","环斩与月落冻结群敌","定身 0.9 秒 · 打断敌方施法"};
+    case Relic::Harvest: return {"引魂灯","summon","月魄掉落频率翻倍","拾取半径 1 格  →  4 格"};
+    case Relic::Seal: return {"金身符","guard","立刻抵挡下一次伤害","每斩 6 敌重新获得护盾"};
+    case Relic::Eclipse: return {"残月心法","vitality","月落消耗降低 30%","所需月能 100  →  70"};
+    case Relic::Orbit: return {"星环","summon","每 1.8 秒自动环击","半径 3 格 · 1.2 倍伤害"};
+    case Relic::Wake: return {"踏浪","mobility","解锁冲刺，落地激起波动","半径 3 格 · 2 倍伤害"};
+    default:return {"","","",""};
+    }
+}
 QString directionName(Direction direction)
 {
     switch (direction) {
@@ -356,6 +371,16 @@ QVariantList SnapshotMapper::skillCards(const GameWorld &world)
         item[QStringLiteral("id")] = option.id;
         item[QStringLiteral("isEvolution")] = option.isEvolution;
         item[QStringLiteral("selectable")] = option.selectable;
+        if (option.relic!=Relic::None) {
+            const auto text=describe(option.relic);
+            item["title"]=QString::fromUtf8(text.name);
+            item["hint"]=QString::fromUtf8(text.hint);
+            item["description"]=QString::fromUtf8(text.detail);
+            item["category"]="月契";item["tierLabel"]="本局月契";item["isRelic"]=true;item["art"]=int(option.relic)-1;
+            item["effectKey"]=QString("relic-%1").arg(int(option.relic));
+            item["accentKey"]=QString::fromUtf8(text.icon);
+            options.append(item);continue;
+        }
         switch (option.effect) {
         case CardEffect::UnlockLifesteal: item["title"] = "解锁吸血"; item["description"] = "吸血率 10%"; break;
         case CardEffect::IncreaseLifesteal: item["title"] = "强化吸血"; item["description"] = "吸血率 +5%"; break;
@@ -369,17 +394,39 @@ QVariantList SnapshotMapper::skillCards(const GameWorld &world)
         case CardEffect::ReduceExplosionCooldown: item["title"] = "爆炸充能"; item["description"] = "冷却 -1秒"; break;
         case CardEffect::UnlockDash: item["title"] = "解锁冲刺"; item["description"] = "距离5格，2倍攻击力"; break;
         case CardEffect::ReduceDashCooldown: item["title"] = "冲刺充能"; item["description"] = "冷却 -0.5秒"; break;
-        case CardEffect::EvolvePiercingLance: item["title"] = "贯穿之枪"; item["description"] = "距离10格，5倍攻击力并贯穿"; break;
-        case CardEffect::EvolveArtIsExplosion: item["title"] = "爆炸就是艺术"; item["description"] = "五个爆点，5倍攻击力"; break;
-        case CardEffect::EvolveReanimation: item["title"] = "秽土转生"; item["description"] = "玩家击杀普通或精英敌人后转生为友军"; break;
+        case CardEffect::EvolvePiercingLance: item["title"] = "贯穿之枪"; item["description"] = "5 → 10 格   ·   2 → 5 倍伤害"; item["hint"]="穿墙穿敌，击杀减半冷却"; break;
+        case CardEffect::EvolveArtIsExplosion: item["title"] = "爆炸就是艺术"; item["description"] = "1 → 5 爆点   ·   2 → 5 倍伤害"; item["hint"]="十字连爆，摧毁范围内障碍"; break;
+        case CardEffect::EvolveReanimation: item["title"] = "秽土转生"; item["description"] = "击杀召唤友军 · 最多 8 名"; item["hint"]="保留毒伤，所有亲手击杀生效"; break;
         }
+        auto after = world.skills();
+        SkillSystem::apply(after, option.effect);
+        const auto &before = world.skills();
+        auto change = [](double a, double b, const QString &unit) {
+            return QString("%1%3  →  %2%3").arg(a).arg(b).arg(unit);
+        };
+        QString detail;
+        switch (option.effect) {
+        case CardEffect::IncreaseLifesteal: detail = change(before.lifestealPercent, after.lifestealPercent, "%"); break;
+        case CardEffect::IncreaseRetribution: detail = change(before.retributionPercent, after.retributionPercent, "%"); break;
+        case CardEffect::IncreasePoison: detail = change(before.poisonDps, after.poisonDps, "/秒"); break;
+        case CardEffect::IncreaseExplosionRange: detail = change(before.explosionRange, after.explosionRange, " 格"); break;
+        case CardEffect::ReduceDashCooldown: detail = change(before.dashCooldownMs*.001,after.dashCooldownMs*.001," 秒"); break;
+        case CardEffect::ReduceExplosionCooldown: detail = change(before.explosionCooldownMs*.001,after.explosionCooldownMs*.001," 秒"); break;
+        case CardEffect::ReduceRetributionCooldown: detail = change(before.retributionCooldownMs*.001,after.retributionCooldownMs*.001," 秒"); break;
+        default: break;
+        }
+        item["change"] = detail;
         item[QStringLiteral("category")] = skillCategory(option.effect);
         item[QStringLiteral("accentKey")] = skillAccentKey(option.effect);
         item[QStringLiteral("effectKey")] = skillEffectKey(option.effect);
         item[QStringLiteral("tierLabel")] = option.isEvolution
             ? QStringLiteral("终极进化")
             : item.value(QStringLiteral("title")).toString().startsWith(QStringLiteral("解锁"))
-                ? QStringLiteral("技能解锁") : QStringLiteral("模块强化");
+                ? QStringLiteral("技能解锁") : QStringLiteral("秘术精进");
+        if(world.evolutionRound() && !option.isEvolution){
+            item["tierLabel"]="补修基础";
+            item["hint"]="下次普通选卡可继续进化";
+        }
         options.append(item);
     }
     return options;
@@ -389,6 +436,26 @@ QVariantMap SnapshotMapper::skillStatus(const GameWorld &world)
 {
     QVariantMap status;
     const PlayerSkillState &skills = world.skills();
+    const auto &night=world.night();
+    status["altarMs"]=night.altar.remaining;
+    status["altarProgress"]=std::min(1.,double(night.altar.held)/Altar::captureMs);
+    status["altars"]=night.altar.completed;
+    status["capacity"]= night.capacity();status["energy"]=night.energy;
+    status["perfect"]=night.perfectDodges;
+    status["combo"]= night.combo;status["finishAt"]=night.finishAt();status["ward"]=night.ward;
+    status["revivals"]=night.revivals;status["redraws"]=night.redraws;status["canRedraw"]=world.canRedraw();
+    status["evolutionRound"]=world.evolutionRound();
+    status["allies"]=int(world.allies().size());
+    QVariantList relics;
+    for(auto relic:night.relics) {
+        const auto text=describe(relic);
+        relics.append(QVariantMap{{"art",int(relic)-1},{"name",QString::fromUtf8(text.name)},{"icon",QString::fromUtf8(text.icon)},
+            {"hint",QString::fromUtf8(text.hint)},{"detail",QString::fromUtf8(text.detail)}});
+    }
+    status["relics"]=relics;
+    status["kills"] = world.killCount();
+    status["chain"] = world.currentChain();
+    status["bestChain"] = world.bestChain();
     status[QStringLiteral("attackPower")] = world.player().attackPower;
     status[QStringLiteral("maxHp")] = world.player().maxHp;
     status[QStringLiteral("attackCooldownMs")] = world.player().attackCooldownMs;
@@ -462,11 +529,21 @@ QVariantMap SnapshotMapper::skillStatus(const GameWorld &world)
 QVariantMap SnapshotMapper::activeBoss(const GameWorld &world)
 {
     if (world.bosses().empty()) return {};
+    const Point player = world.player().position;
+    const auto distance = [player](const Unit &boss) {
+        if (boss.bossEntryRemainingMs > 0) return -1;
+        return std::abs(player.x - boss.position.x) + std::abs(player.y - boss.position.y);
+    };
     const Unit &boss = *std::min_element(world.bosses().begin(), world.bosses().end(),
-        [](const Unit &a, const Unit &b) { return a.id < b.id; });
+        [&](const Unit &a, const Unit &b) {
+            if (distance(a) == distance(b)) return a.level > b.level;
+            return distance(a) < distance(b);
+        });
     const QString bossName = boss.level >= 100
-        ? QStringLiteral("深渊史莱姆王") : QStringLiteral("冰海巨型史莱姆");
-    return {{"id", boss.id}, {"name", bossName}, {"level", boss.level},
+        ? QStringLiteral("噬月 · 夜叉王") : QStringLiteral("镇庭 · 赤鬼");
+    const int shape=(boss.pattern+(boss.level==100?1:0))%3;
+    const QString tell=boss.pattern<2?"震地":shape==0?"外环":shape==1?"十字":"斜线";
+    return {{"pattern",tell},{"rage",boss.hp*2<boss.maxHp},{"id", boss.id}, {"name", bossName}, {"level", boss.level},
             {"hp", boss.hp}, {"maxHp", boss.maxHp},
             {"areaCooldownMs", BalanceConfig::bossAreaCooldownMs},
             {"areaCooldownRemainingMs", boss.bossAreaCooldownRemainingMs},

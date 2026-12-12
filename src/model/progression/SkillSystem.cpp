@@ -44,6 +44,7 @@ std::vector<SkillCard> SkillSystem::evolutionPool(const PlayerSkillState &s)
 
 void SkillSystem::apply(PlayerSkillState &s, CardEffect effect)
 {
+    const int oldDash=s.dashCooldownMs,oldBomb=s.explosionCooldownMs,oldGuard=s.retributionCooldownMs;
     switch (effect) {
     case CardEffect::UnlockLifesteal: s.lifestealUnlocked = true; s.lifestealPercent = BalanceConfig::lifestealInitialPercent; break;
     case CardEffect::IncreaseLifesteal: s.lifestealPercent += BalanceConfig::lifestealStepPercent; break;
@@ -61,4 +62,11 @@ void SkillSystem::apply(PlayerSkillState &s, CardEffect effect)
     case CardEffect::EvolveArtIsExplosion: s.artIsExplosion = true; break;
     case CardEffect::EvolveReanimation: s.reanimation = true; break;
     }
+    // Keep the fraction already charged when a card shortens an active timer.
+    const auto rescale = [](int &left,int oldTotal,int total){
+        if(left>0 && total!=oldTotal) left=(left*total+oldTotal-1)/oldTotal;
+    };
+    rescale(s.dashCooldownRemainingMs,oldDash,s.dashCooldownMs);
+    rescale(s.explosionCooldownRemainingMs,oldBomb,s.explosionCooldownMs);
+    rescale(s.retributionCooldownRemainingMs,oldGuard,s.retributionCooldownMs);
 }

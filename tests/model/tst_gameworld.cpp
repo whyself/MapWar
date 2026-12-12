@@ -114,6 +114,32 @@ private slots:
         for (const SkillCard &card : world.pendingSkillOptions()) QVERIFY(!card.isEvolution);
     }
 
+    void runningAcrossMapFreesSpawnBudget()
+    {
+        GameWorld world(200,200);
+        world.initializeEncounter(0);
+        world.setPlayerPosition({30,30});
+        world.tick(BalanceConfig::spawnIntervalMs);
+        QCOMPARE(world.enemies().size(),std::size_t(BalanceConfig::spawnWaveSize(4000)));
+        QCOMPARE(world.score(),0);
+        QCOMPARE(world.killCount(),0);
+    }
+
+    void chainExpiresButPeakSurvives()
+    {
+        GameWorld world(30,30);
+        world.player().attackPower=100;
+        for(int i=0;i<2;++i) {
+            world.addEnemy(world.player().position+Point{1,0});
+            QVERIFY(world.tryPlayerAction(Direction::Right));
+            world.tick(225);
+        }
+        QCOMPARE(world.currentChain(),2);
+        world.tick(BalanceConfig::chainWindowMs);
+        QCOMPARE(world.currentChain(),0);
+        QCOMPARE(world.bestChain(),2);
+    }
+
     void adjacentEnemiesPublishEveryAttackInTheSameTick()
     {
         GameWorld world(12, 12);

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(MapWar VERSION 0.1 LANGUAGES CXX)
+project(MapWar VERSION 3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +17,8 @@ set(MAPWAR_MODEL_SOURCES
     src/model/ai/AllyAiSystem.cpp
     src/model/ai/BossSystem.cpp
     src/model/world/GameWorld.cpp
+    src/model/world/Draft.cpp
+    src/model/world/Night.cpp
 )
 
 set(MAPWAR_CONTROLLER_SOURCES
@@ -24,264 +26,64 @@ set(MAPWAR_CONTROLLER_SOURCES
     src/controller/SnapshotMapper.cpp
 )
 
-qt_add_executable(MapWar
-    src/main.cpp
-    ${MAPWAR_MODEL_SOURCES}
-    ${MAPWAR_CONTROLLER_SOURCES}
-)
+if(MSVC)
+    add_compile_options(/utf-8)
+    # With a UTF-8 console and a GBK system locale CMake can misdecode
+    # /showIncludes. Verify the prefix before trusting incremental builds.
+    if(CMAKE_GENERATOR MATCHES "Ninja")
+        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/include_probe.cpp" "#include <stddef.h>\n")
+        execute_process(COMMAND "${CMAKE_CXX_COMPILER}" /nologo /Zs /showIncludes
+            "${CMAKE_CURRENT_BINARY_DIR}/include_probe.cpp"
+            OUTPUT_VARIABLE include_output ERROR_VARIABLE include_errors ENCODING UTF-8)
+        if("${include_output}${include_errors}" MATCHES "注意: 包含文件:  ")
+            set(CMAKE_CL_SHOWINCLUDES_PREFIX "注意: 包含文件:  ")
+        endif()
+    endif()
+endif()
 
-set_source_files_properties(src/view/Main.qml PROPERTIES
-    QT_RESOURCE_ALIAS Main.qml
-)
-set_source_files_properties(src/view/GameScene.qml PROPERTIES
-    QT_RESOURCE_ALIAS GameScene.qml
-)
-set_source_files_properties(src/view/BattleArt.js PROPERTIES
-    QT_RESOURCE_ALIAS BattleArt.js
-)
-set_source_files_properties(src/view/components/HudPanel.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/HudPanel.qml
-)
-set_source_files_properties(src/view/components/CyberPanel.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/CyberPanel.qml
-)
-set_source_files_properties(src/view/components/CyberProgressBar.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/CyberProgressBar.qml
-)
-set_source_files_properties(src/view/components/TopRunStatus.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/TopRunStatus.qml
-)
-set_source_files_properties(src/view/components/CombatCorePanel.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/CombatCorePanel.qml
-)
-set_source_files_properties(src/view/components/SkillModuleRow.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/SkillModuleRow.qml
-)
-set_source_files_properties(src/view/components/CombatModulesPanel.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/CombatModulesPanel.qml
-)
-set_source_files_properties(src/view/components/TalentNode.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/TalentNode.qml
-)
-set_source_files_properties(src/view/components/TalentMatrix.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/TalentMatrix.qml
-)
-set_source_files_properties(src/view/components/SkillCardOverlay.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/SkillCardOverlay.qml
-)
-set_source_files_properties(src/view/components/IceSkillCard.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/IceSkillCard.qml
-)
-set_source_files_properties(src/view/components/BossHealthBar.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/BossHealthBar.qml
-)
-set_source_files_properties(src/view/components/PauseOverlay.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/PauseOverlay.qml
-)
-set_source_files_properties(src/view/components/GameOverOverlay.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/GameOverOverlay.qml
-)
-set_source_files_properties(src/view/components/StartMenu.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/StartMenu.qml
-)
-set_source_files_properties(src/view/components/VictoryOverlay.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/VictoryOverlay.qml
-)
-set_source_files_properties(src/view/components/FrostMenuButton.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/FrostMenuButton.qml
-)
-set_source_files_properties(src/view/components/FrostGroupBox.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/FrostGroupBox.qml
-)
-set_source_files_properties(src/view/components/FrostSlider.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/FrostSlider.qml
-)
-set_source_files_properties(src/view/components/MetalText.qml PROPERTIES
-    QT_RESOURCE_ALIAS components/MetalText.qml
-)
-set_source_files_properties(src/view/assets/characters/hero-idle-4dir-v2.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/hero-idle-4dir-v2.png
-)
-set_source_files_properties(src/view/assets/characters/hero-move-4dir-v2.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/hero-move-4dir-v2.png
-)
-set_source_files_properties(src/view/assets/characters/hero-attack-4dir-v3.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/hero-attack-4dir-v3.png
-)
-set_source_files_properties(src/view/assets/characters/hero-dash-4dir-v4.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/hero-dash-4dir-v4.png
-)
-set_source_files_properties(src/view/assets/effects/flash-bomb-object-strip-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/effects/flash-bomb-object-strip-v1.png
-)
-set_source_files_properties(src/view/assets/effects/boss-entry-strip-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/effects/boss-entry-strip-v1.png
-)
-set_source_files_properties(src/view/assets/effects/stone-break-strip-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/effects/stone-break-strip-v1.png
-)
-set_source_files_properties(src/view/assets/effects/stone-break-boulder-strip-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/effects/stone-break-boulder-strip-v1.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-move-strip-v2.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-strip-v2.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-attack-strip-v2.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-strip-v2.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-move-down-strip-v3.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-down-strip-v3.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-move-up-strip-v3.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-up-strip-v3.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-attack-down-strip-v3.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-down-strip-v3.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-attack-up-strip-v3.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-up-strip-v3.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-move-strip-v2-poison-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-strip-v2-poison-v1.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-move-down-strip-v3-poison-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-down-strip-v3-poison-v1.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-move-up-strip-v3-poison-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-move-up-strip-v3-poison-v1.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-attack-strip-v2-poison-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-strip-v2-poison-v1.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-attack-down-strip-v3-poison-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-down-strip-v3-poison-v1.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-attack-up-strip-v3-poison-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-attack-up-strip-v3-poison-v1.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-death-strip-v3.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-death-strip-v3.png
-)
-set_source_files_properties(src/view/assets/characters/slime-enemy-death-back-strip-v4.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-enemy-death-back-strip-v4.png
-)
-set_source_files_properties(src/view/assets/characters/slime-reanimated-move-4dir-v3.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-reanimated-move-4dir-v3.png
-)
-set_source_files_properties(src/view/assets/characters/slime-reanimated-attack-4dir-v4.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/characters/slime-reanimated-attack-4dir-v4.png
-)
-set_source_files_properties(src/view/assets/menu/start-menu-poster-ice-sea-soda-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/menu/start-menu-poster-ice-sea-soda-v1.png
-)
-set_source_files_properties(src/view/assets/menu/menu-title-metallic-silver-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/menu/menu-title-metallic-silver-v1.png
-)
-set_source_files_properties(src/view/assets/menu/labels/menu-label-start-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-start-v1.png
-)
-set_source_files_properties(src/view/assets/menu/labels/menu-label-difficulty-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-difficulty-v1.png
-)
-set_source_files_properties(src/view/assets/menu/labels/menu-label-media-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-media-v1.png
-)
-set_source_files_properties(src/view/assets/menu/labels/menu-label-records-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-records-v1.png
-)
-set_source_files_properties(src/view/assets/menu/labels/menu-label-exit-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-exit-v1.png
-)
-set_source_files_properties(src/view/assets/menu/labels/menu-label-back-v1.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/menu/labels/menu-label-back-v1.png
-)
-set_source_files_properties(src/view/assets/fonts/NotoSansSC-VF.ttf PROPERTIES
-    QT_RESOURCE_ALIAS assets/fonts/NotoSansSC-VF.ttf
-)
-set_source_files_properties(src/view/assets/map/terrain-ai-grass-v2.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/map/terrain-ai-grass-v2.png
-)
-set_source_files_properties(src/view/assets/map/obstacle-ai-split-rock-v2.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/map/obstacle-ai-split-rock-v2.png
-)
-set_source_files_properties(src/view/assets/map/obstacle-ai-boulder-cluster-v2.png PROPERTIES
-    QT_RESOURCE_ALIAS assets/map/obstacle-ai-boulder-cluster-v2.png
-)
+add_library(MapWarCore STATIC ${MAPWAR_MODEL_SOURCES} ${MAPWAR_CONTROLLER_SOURCES})
+target_include_directories(MapWarCore PUBLIC src)
+target_link_libraries(MapWarCore PUBLIC Qt6::Core)
 
-qt_add_qml_module(MapWar
-    URI MapWar
-    VERSION 1.0
-    QML_FILES
+add_library(MapWarPresentation STATIC src/audio/Audio.cpp src/view/BattleField.cpp src/view/Actors.cpp)
+target_link_libraries(MapWarPresentation PUBLIC MapWarCore Qt6::Quick Qt6::Qml)
+if(WIN32)
+    target_link_libraries(MapWarPresentation PRIVATE winmm)
+endif()
+
+function(add_game_ui target)
+    target_link_libraries(${target} PRIVATE MapWarPresentation)
+    qt_add_resources(${target} "eclipse" PREFIX "/MapWar" BASE src/view FILES
         src/view/Main.qml
-        src/view/GameScene.qml
-        src/view/BattleArt.js
-        src/view/components/HudPanel.qml
-        src/view/components/CyberPanel.qml
-        src/view/components/CyberProgressBar.qml
-        src/view/components/TopRunStatus.qml
-        src/view/components/CombatCorePanel.qml
-        src/view/components/SkillModuleRow.qml
-        src/view/components/CombatModulesPanel.qml
-        src/view/components/TalentNode.qml
-        src/view/components/TalentMatrix.qml
-        src/view/components/SkillCardOverlay.qml
-        src/view/components/IceSkillCard.qml
-        src/view/components/BossHealthBar.qml
-        src/view/components/PauseOverlay.qml
-        src/view/components/GameOverOverlay.qml
-        src/view/components/StartMenu.qml
-        src/view/components/VictoryOverlay.qml
-        src/view/components/FrostMenuButton.qml
-        src/view/components/FrostGroupBox.qml
-        src/view/components/FrostSlider.qml
-        src/view/components/MetalText.qml
-    RESOURCES
-        src/view/assets/characters/hero-idle-4dir-v2.png
-        src/view/assets/characters/hero-move-4dir-v2.png
-        src/view/assets/characters/hero-attack-4dir-v3.png
-        src/view/assets/characters/hero-dash-4dir-v4.png
-        src/view/assets/effects/flash-bomb-object-strip-v1.png
-        src/view/assets/effects/boss-entry-strip-v1.png
-        src/view/assets/effects/stone-break-strip-v1.png
-        src/view/assets/effects/stone-break-boulder-strip-v1.png
-        src/view/assets/characters/slime-enemy-move-strip-v2.png
-        src/view/assets/characters/slime-enemy-attack-strip-v2.png
-        src/view/assets/characters/slime-enemy-move-down-strip-v3.png
-        src/view/assets/characters/slime-enemy-move-up-strip-v3.png
-        src/view/assets/characters/slime-enemy-attack-down-strip-v3.png
-        src/view/assets/characters/slime-enemy-attack-up-strip-v3.png
-        src/view/assets/characters/slime-enemy-move-strip-v2-poison-v1.png
-        src/view/assets/characters/slime-enemy-move-down-strip-v3-poison-v1.png
-        src/view/assets/characters/slime-enemy-move-up-strip-v3-poison-v1.png
-        src/view/assets/characters/slime-enemy-attack-strip-v2-poison-v1.png
-        src/view/assets/characters/slime-enemy-attack-down-strip-v3-poison-v1.png
-        src/view/assets/characters/slime-enemy-attack-up-strip-v3-poison-v1.png
-        src/view/assets/characters/slime-enemy-death-strip-v3.png
-        src/view/assets/characters/slime-enemy-death-back-strip-v4.png
-        src/view/assets/characters/slime-reanimated-move-4dir-v3.png
-        src/view/assets/characters/slime-reanimated-attack-4dir-v4.png
-        src/view/assets/menu/start-menu-poster-ice-sea-soda-v1.png
-        src/view/assets/menu/menu-title-metallic-silver-v1.png
-        src/view/assets/menu/labels/menu-label-start-v1.png
-        src/view/assets/menu/labels/menu-label-difficulty-v1.png
-        src/view/assets/menu/labels/menu-label-media-v1.png
-        src/view/assets/menu/labels/menu-label-records-v1.png
-        src/view/assets/menu/labels/menu-label-exit-v1.png
-        src/view/assets/menu/labels/menu-label-back-v1.png
-        src/view/assets/fonts/NotoSansSC-VF.ttf
-        src/view/assets/map/terrain-ai-grass-v2.png
-        src/view/assets/map/obstacle-ai-split-rock-v2.png
-        src/view/assets/map/obstacle-ai-boulder-cluster-v2.png
-)
+        src/view/eclipse/Menu.qml
+        src/view/eclipse/Action.qml
+        src/view/eclipse/Hud.qml
+        src/view/eclipse/Sigil.qml
+        src/view/eclipse/Cards.qml
+        src/view/eclipse/Interlude.qml
+        src/view/assets/eclipse/relics.png
+        src/view/assets/eclipse/title.png
+        src/view/assets/eclipse/moon.png
+        src/view/assets/eclipse/sigils.png
+        src/view/assets/eclipse/court.png
+    )
+endfunction()
+add_library(RiftCore STATIC src/rift/Run.cpp src/rift/Combat.cpp src/rift/Enemies.cpp)
+target_include_directories(RiftCore PUBLIC src)
+add_library(RiftScene STATIC src/rift/Arena.cpp src/rift/Paint.cpp)
+target_link_libraries(RiftScene PUBLIC RiftCore MapWarPresentation)
+function(add_rift_ui target)
+    target_link_libraries(${target} PRIVATE RiftScene)
+    qt_add_resources(${target} "rift" PREFIX "/MapWar" BASE src/view FILES
+        src/view/rift/Main.qml src/view/rift/Menu.qml src/view/rift/Choices.qml src/view/rift/Hud.qml
+        src/view/eclipse/Action.qml src/view/eclipse/Sigil.qml
+        src/view/assets/eclipse/title.png src/view/assets/eclipse/moon.png src/view/assets/eclipse/rift.png
+        src/view/assets/eclipse/sigils.png src/view/assets/eclipse/relics.png src/view/assets/eclipse/paths.png
+    )
+endfunction()
+qt_add_executable(MapWar WIN32 src/rift/main.cpp)
+add_rift_ui(MapWar)
 
-target_link_libraries(MapWar
-    PRIVATE
-        Qt6::Core
-        Qt6::Quick
-        Qt6::Qml
-)
-
-target_include_directories(MapWar PRIVATE src)
 
 enable_testing()
 
@@ -299,14 +101,11 @@ endif()
 function(add_mapwar_test target source)
     qt_add_executable(${target} MANUAL_FINALIZATION
         ${source}
-        ${MAPWAR_MODEL_SOURCES}
-        ${ARGN}
     )
     set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE FALSE)
-    target_link_libraries(${target} PRIVATE Qt6::Core Qt6::Test)
-    target_include_directories(${target} PRIVATE src)
+    target_link_libraries(${target} PRIVATE MapWarCore Qt6::Test)
     qt_finalize_target(${target})
-    add_test(NAME ${target} COMMAND ${target})
+    add_test(NAME ${target} COMMAND ${target} -o -,txt)
     if(WIN32)
         set_tests_properties(${target} PROPERTIES
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${QT_BIN_DIR}"
@@ -318,5 +117,29 @@ add_mapwar_test(MapWarWorldTests tests/model/tst_gameworld.cpp)
 add_mapwar_test(MapWarProgressionTests tests/model/tst_progression.cpp)
 add_mapwar_test(MapWarSkillTests tests/model/tst_skills.cpp)
 add_mapwar_test(MapWarBossTests tests/model/tst_boss.cpp)
-add_mapwar_test(MapWarControllerTests tests/controller/tst_gamecontroller.cpp
-    ${MAPWAR_CONTROLLER_SOURCES})
+add_mapwar_test(MapWarControllerTests tests/controller/tst_gamecontroller.cpp)
+
+add_mapwar_test(MapWarViewTests tests/view/tst_view.cpp)
+add_game_ui(MapWarViewTests)
+set_tests_properties(MapWarViewTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic")
+if(WIN32)
+    set_property(TEST MapWarViewTests APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=$ENV{WINDIR}/Fonts")
+endif()
+add_mapwar_test(MapWarRunTests tests/model/tst_run.cpp)
+option(MAPWAR_BUILD_PREVIEW "Build the optional offscreen capture tool" OFF)
+if(MAPWAR_BUILD_PREVIEW)
+    qt_add_executable(MapWarPreview tools/rift_capture.cpp)
+    add_rift_ui(MapWarPreview)
+    add_executable(RiftBenchmark tests/rift/bench.cpp)
+    target_link_libraries(RiftBenchmark PRIVATE RiftCore)
+    target_link_libraries(MapWarPreview PRIVATE Qt6::Test)
+endif()
+add_mapwar_test(MapWarNightTests tests/model/tst_night.cpp)
+add_mapwar_test(RiftTests tests/rift/tst_rift.cpp)
+target_link_libraries(RiftTests PRIVATE RiftCore)
+add_mapwar_test(RiftWindowTests tests/rift/tst_window.cpp)
+add_rift_ui(RiftWindowTests)
+set_tests_properties(RiftWindowTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+if(WIN32)
+    set_property(TEST RiftWindowTests APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=$ENV{WINDIR}/Fonts")
+endif()

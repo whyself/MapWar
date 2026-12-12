@@ -11,6 +11,8 @@ enum class Faction { Player, Hostile };
 enum class UnitKind { Player, NormalEnemy, EliteEnemy, Ally, Boss };
 enum class UnitType { Player, Enemy };
 
+enum class SpiritRole { Hunter, Oracle, Charger };
+
 enum class AttackState
 {
     Ready,
@@ -25,6 +27,10 @@ struct Unit
     UnitType type = UnitType::Enemy;
     Faction faction = Faction::Hostile;
     int ownerId = 0;
+    SpiritRole role = SpiritRole::Hunter;
+    int specialCooldown = 0;
+    int frozenMs = 0;
+    int pattern = 0;
     int footprintSize = 1;
     Point position;
     Direction facingDirection = Direction::Down;

@@ -13,6 +13,21 @@ class ProgressionTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void carriedExperiencePreservesEachDeck()
+    {
+        GameWorld world(30,30,42);
+        world.addExperienceForTesting(116);
+        const int first = world.pendingSkillOptions().front().id;
+        world.addExperienceForTesting(280);
+        QCOMPARE(world.playerLevel(),5);
+        QVERIFY(world.chooseSkillUpgrade(first));
+        QCOMPARE(world.playerLevel(),10);
+        QVERIFY(world.isUpgradeChoicePending());
+        QVERIFY(world.evolutionRound());
+        QVERIFY(world.skipSkillUpgrade());
+        QCOMPARE(world.playerExperience(),0);
+    }
+
     void newBalanceStartsWithReducedBaseAndSlowerEnemy()
     {
         const Unit enemy = Unit::createEnemy(2, {4, 4});

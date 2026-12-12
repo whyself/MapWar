@@ -21,20 +21,6 @@
 namespace {
 constexpr int flashBombFuseMs = 650;
 
-bool isBaseSkillUnlock(CardEffect effect)
-{
-    switch (effect) {
-    case CardEffect::UnlockLifesteal:
-    case CardEffect::UnlockRetribution:
-    case CardEffect::UnlockPoison:
-    case CardEffect::UnlockExplosion:
-    case CardEffect::UnlockDash:
-        return true;
-    default:
-        return false;
-    }
-}
-
 std::pair<int, int> keyFor(Point point)
 {
     return {point.x, point.y};
@@ -312,6 +298,8 @@ int GameWorld::addAllyForTesting(Point position)
 {
     Unit ally = Unit::createEnemy(m_nextUnitId++, position);
     ally.kind = UnitKind::Ally;
+    ally.role = SpiritRole::Hunter;
+    ally.frozenMs=0;
     ally.faction = Faction::Player;
     ally.ownerId = m_player.id;
     const int id = ally.id;
@@ -433,6 +421,7 @@ bool GameWorld::tryPlayerAction(Direction direction)
         return false;
     }
 
+    m_player.facingDirection = direction;
     const Point target = m_player.position + offsetFor(direction);
     const auto enemyAtTarget = std::find_if(m_enemies.begin(), m_enemies.end(), [target](const Unit &enemy) {
         return enemy.position == target;
@@ -449,6 +438,7 @@ bool GameWorld::tryPlayerAction(Direction direction)
             m_enemies.erase(enemyAtTarget);
             rebuildOccupancy();
         }
+        onMelee();
         flushPendingEliteWaves();
         return true;
     }
@@ -462,18 +452,21 @@ bool GameWorld::tryPlayerAction(Direction direction)
         const bool killed = damageBoss(m_player, *bossAtTarget, direction);
         m_player.attackCooldownRemainingMs = m_player.attackCooldownMs;
         if (killed) m_bosses.erase(bossAtTarget);
+        onMelee();
         rebuildOccupancy();
         return true;
     }
 
-    if (!m_map.isPassable(target) || isOccupied(target)) {
-        return false;
-    }
-    if (m_player.moveCooldownRemainingMs > 0) {
-        return false;
+    if (!m_map.isPassable(target) || m_player.moveCooldownRemainingMs>0) return false;
+    if(isOccupied(target)) {
+        auto ally=std::find_if(m_allies.begin(),m_allies.end(),[&](const Unit &u){return u.position==target;});
+        if(ally==m_allies.end())return false;
+        ally->position=m_player.position;
+        ally->moveCooldownRemainingMs=ally->moveCooldownMs;
     }
 
     m_player.position = target;
+    collectMotes();
     m_player.moveCooldownRemainingMs = m_player.moveCooldownMs;
     rebuildOccupancy();
     return true;
@@ -487,12 +480,15 @@ bool GameWorld::tryPlayerDash(Direction direction)
         return false;
     }
 
+    m_player.facingDirection = direction;
+    const bool perfect=imminentDanger();
     const Point start = m_player.position;
     Point cursor = start;
     Point end = start;
     bool hitEnemy = false;
     bool killedAnyEnemy = false;
-    int baseAttackPower = m_player.attackPower;
+    Unit source=m_player;
+    source.attackPower=std::max(1,int(std::lround(source.attackPower*dashDamageMultiplier())));
     std::vector<int> bossesHit;
 
     int maximumSteps = dashDistance();
@@ -514,17 +510,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
         if (enemyOnCell) {
             hitEnemy = true;
             
-            const double currentMultiplier = dashDamageMultiplier();
-            m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * currentMultiplier)));
-
-            const int enemyHpBefore = enemyAtTarget->hp;
-            const int playerLevelBefore = m_playerLevel;
-            damageEnemy(m_player, enemyAtTarget, direction);
-            baseAttackPower += (m_playerLevel - playerLevelBefore) * BalanceConfig::playerAttackPerLevel;
-            
-            if (enemyAtTarget->hp <= 0 && enemyHpBefore > 0) {
-                killedAnyEnemy = true;
-            }
+            if (damageEnemy(source, enemyAtTarget, direction)) killedAnyEnemy = true;
             if (m_skills.piercingLance && step == maximumSteps - 1) {
                 ++maximumSteps;
             }
@@ -543,8 +529,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
             if (std::find(bossesHit.begin(), bossesHit.end(), bossId) == bossesHit.end()) {
                 hitEnemy = true;
                 bossesHit.push_back(bossId);
-                m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * dashDamageMultiplier())));
-                const bool killed = damageBoss(m_player, *bossAtTarget, direction);
+                const bool killed = damageBoss(source, *bossAtTarget, direction);
                 if (killed) {
                     killedAnyEnemy = true;
                     m_bosses.erase(bossAtTarget);
@@ -573,7 +558,7 @@ bool GameWorld::tryPlayerDash(Direction direction)
         end = target;
     }
 
-    m_player.attackPower = baseAttackPower;
+    if (end==start && !hitEnemy) return false;
     m_enemies.erase(std::remove_if(m_enemies.begin(), m_enemies.end(), [](const Unit &enemy) {
         return enemy.hp <= 0;
     }), m_enemies.end());
@@ -584,6 +569,16 @@ bool GameWorld::tryPlayerDash(Direction direction)
     m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownMs - cooldownRefund);
 
     recordDashEvent(start, end, direction, hitEnemy);
+    m_player.invulnerabilityRemainingMs=std::max(m_player.invulnerabilityRemainingMs,280);
+    if(hitEnemy)m_night.charge(10);
+    if(perfect) {
+        ++m_night.perfectDodges;
+        m_night.charge(25);
+        m_skills.dashCooldownRemainingMs=std::max(220,m_skills.dashCooldownRemainingMs/2);
+        broadcast(PulseKind::Perfect,end,1);
+    }
+    collectMotes();
+    if(m_night.has(Relic::Wake))pulse(PulseKind::Wake,end,3,2.0);
     rebuildOccupancy();
     flushPendingEliteWaves();
     return true;
@@ -651,10 +646,12 @@ void GameWorld::detonateFlashBomb()
         bomb.evolved,
     };
 
+    if(m_night.has(Relic::Echo))m_night.echoes.push_back({bomb.origin,bomb.range+2,480});
     std::vector<Point> destroyedStones;
-    int baseAttackPower = m_player.attackPower;
+    Unit source=m_player;
     const double damageMultiplier = bomb.evolved
         ? BalanceConfig::evolvedExplosionMultiplier : BalanceConfig::explosionMultiplier;
+    source.attackPower=std::max(1,int(std::lround(source.attackPower*damageMultiplier)));
 
     if (bomb.evolved) {
         for (const Point &center : bomb.centers) {
@@ -681,19 +678,15 @@ void GameWorld::detonateFlashBomb()
         }
 
         if (hit) {
-            m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * damageMultiplier)));
 
             Direction direction = Direction::Right;
             if (enemy->position.x < bomb.origin.x) direction = Direction::Left;
             else if (enemy->position.y < bomb.origin.y) direction = Direction::Up;
             else if (enemy->position.y > bomb.origin.y) direction = Direction::Down;
-            const int playerLevelBefore = m_playerLevel;
-            if (damageEnemy(m_player, enemy, direction, false)) {
-                baseAttackPower += (m_playerLevel - playerLevelBefore) * BalanceConfig::playerAttackPerLevel;
+            if (damageEnemy(source, enemy, direction, false)) {
                 enemy = m_enemies.erase(enemy);
                 continue;
             }
-            baseAttackPower += (m_playerLevel - playerLevelBefore) * BalanceConfig::playerAttackPerLevel;
         }
         ++enemy;
     }
@@ -707,8 +700,7 @@ void GameWorld::detonateFlashBomb()
             }
         }
         if (hit) {
-            m_player.attackPower = std::max(1, static_cast<int>(std::round(baseAttackPower * damageMultiplier)));
-            if (damageBoss(m_player, *boss, Direction::Right, false)) {
+            if (damageBoss(source, *boss, Direction::Right, false)) {
                 boss = m_bosses.erase(boss);
                 if (m_victory) break;
                 continue;
@@ -717,7 +709,6 @@ void GameWorld::detonateFlashBomb()
         ++boss;
     }
 
-    m_player.attackPower = baseAttackPower;
     rebuildOccupancy();
     flushPendingEliteWaves();
 }
@@ -725,7 +716,7 @@ void GameWorld::detonateFlashBomb()
 void GameWorld::tick(int deltaMs)
 {
     // 先处理玩家状态和冷却，再处理炸弹、毒素、盟友、Boss、敌人和刷怪。
-    if (m_victory) return;
+    if (m_victory || m_upgradeChoicePending || m_playerDead || deltaMs<=0) return;
     if (m_player.poisonDps > 0 && m_player.poisonRemainingMs > 0) {
         const int active = std::min(deltaMs, m_player.poisonRemainingMs);
         const int scaled = m_player.poisonDps * active + m_player.poisonDamageRemainder;
@@ -742,27 +733,26 @@ void GameWorld::tick(int deltaMs)
             m_skills.retributionReady = true;
         }
     }
-    if (m_playerDead || m_upgradeChoicePending) {
-        reduceCooldowns(m_player, deltaMs);
-        m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownRemainingMs - deltaMs);
-        m_skills.explosionCooldownRemainingMs = std::max(0, m_skills.explosionCooldownRemainingMs - deltaMs);
-        updatePendingFlashBomb(deltaMs);
-        return;
-    }
+    if(m_playerDead)return;
 
     m_elapsedMs += deltaMs;
     reduceCooldowns(m_player, deltaMs);
     m_skills.dashCooldownRemainingMs = std::max(0, m_skills.dashCooldownRemainingMs - deltaMs);
     m_skills.explosionCooldownRemainingMs = std::max(0, m_skills.explosionCooldownRemainingMs - deltaMs);
+    updateNight(deltaMs);
+    if (m_victory || m_playerDead || m_upgradeChoicePending) return;
     updatePendingFlashBomb(deltaMs);
     if (m_victory || m_playerDead || m_upgradeChoicePending) return;
     updatePoisons(deltaMs);
-    if (m_victory) return;
+    if (m_victory || m_upgradeChoicePending) return;
     updateAllies(deltaMs);
     if (m_victory) return;
     updateBosses(deltaMs);
-    if (m_victory) return;
+    if (m_victory || m_playerDead || m_upgradeChoicePending) return;
     for (Unit &enemy : m_enemies) {
+        if(m_playerDead || m_upgradeChoicePending)break;
+        if(enemy.hp<=0)continue;
+        if(enemy.frozenMs>0){enemy.frozenMs=std::max(0,enemy.frozenMs-deltaMs);continue;}
         reduceCooldowns(enemy, deltaMs);
         Unit *target = &m_player;
         int targetDistance = std::abs(enemy.position.x - m_player.position.x)
@@ -775,10 +765,11 @@ void GameWorld::tick(int deltaMs)
                 targetDistance = distance;
             }
         }
-        if (targetDistance > 18) {
+        if (targetDistance > BalanceConfig::pursuitDistance) {
             continue;
         }
 
+        if (castPattern(enemy,*target,deltaMs))continue;
         if (enemy.attackState == AttackState::WindingUp && enemy.attackWindupRemainingMs == 0) {
             if (EnemyAiSystem::isAdjacent(enemy.position, target->position)) {
                 if (target == &m_player) damagePlayer(enemy, enemy.attackPower);
@@ -815,10 +806,13 @@ void GameWorld::tick(int deltaMs)
                 return isOccupied(point);
             });
             if (next != enemy.position) {
+                enemy.facingDirection = next.x < enemy.position.x ? Direction::Left
+                    : next.x > enemy.position.x ? Direction::Right
+                    : next.y < enemy.position.y ? Direction::Up : Direction::Down;
                 enemy.position = next;
             }
             enemy.moveCooldownRemainingMs = enemy.moveCooldownMs;
-            rebuildOccupancy();
+            m_occupancy[keyFor(enemy.position)] = enemy.id;
         }
     }
     const auto removed = std::remove_if(m_enemies.begin(), m_enemies.end(), [](const Unit &enemy) {
@@ -828,6 +822,7 @@ void GameWorld::tick(int deltaMs)
         m_enemies.erase(removed, m_enemies.end());
         rebuildOccupancy();
     }
+    if(m_playerDead || m_upgradeChoicePending)return;
     spawnBossForReachedLevel();
     updateEnemySpawning(deltaMs);
     flushPendingEliteWaves();
@@ -934,6 +929,7 @@ void GameWorld::initializeEncounter(int openingDrawCount)
 
 void GameWorld::updateAllies(int deltaMs)
 {
+    if(m_allies.empty())return;
     for (Unit &ally : m_allies) {
         if (ally.poisonDps > 0 && ally.poisonRemainingMs > 0) {
             const int active = std::min(deltaMs, ally.poisonRemainingMs);
@@ -942,6 +938,7 @@ void GameWorld::updateAllies(int deltaMs)
             ally.poisonDamageRemainder = scaled % 1000;
             ally.poisonRemainingMs -= active;
         }
+        if(ally.hp<=0)continue;
         reduceCooldowns(ally, deltaMs);
         if (ally.moveCooldownRemainingMs == 0 && ally.attackCooldownRemainingMs == 0) {
             stepAlly(ally);
@@ -1058,12 +1055,27 @@ void GameWorld::startBossAreaAttack(Unit &boss)
     boss.bossAreaWindupRemainingMs = BalanceConfig::bossAreaWindupMs;
     m_bossAttackTelegraphs.erase(std::remove_if(m_bossAttackTelegraphs.begin(), m_bossAttackTelegraphs.end(),
         [&](const BossAttackTelegraph &t) { return t.bossId == boss.id; }), m_bossAttackTelegraphs.end());
-    m_bossAttackTelegraphs.push_back({boss.id, BossSystem::attackAreaCells(boss.position), BalanceConfig::bossAreaWindupMs});
+    ++boss.pattern;
+    auto cells=BossSystem::attackAreaCells(boss.position);
+    if(boss.pattern>1) {
+        const int style=(boss.pattern+(boss.level==100?1:0))%3;
+        cells.erase(std::remove_if(cells.begin(),cells.end(),[&](Point p){
+            const int dx=std::abs(p.x-boss.position.x),dy=std::abs(p.y-boss.position.y);
+            // The inner pocket, cross and diagonal lanes need distinct footwork.
+            if(style==0)return dx*dx+dy*dy<16;
+            if(style==1)return dx>1 && dy>1;
+            return std::abs(dx-dy)>1;
+        }),cells.end());
+        boss.bossAreaWindupRemainingMs=850;
+    }
+    m_bossAttackTelegraphs.push_back({boss.id, std::move(cells), boss.bossAreaWindupRemainingMs});
 }
 
 void GameWorld::applyBossAreaAttack(Unit &boss)
 {
-    const auto cells = BossSystem::attackAreaCells(boss.position);
+    const auto warning=std::find_if(m_bossAttackTelegraphs.begin(),m_bossAttackTelegraphs.end(),[&](const auto &t){return t.bossId==boss.id;});
+    if(warning==m_bossAttackTelegraphs.end())return;
+    const auto cells=warning->cells;
     const auto contains = [&](Point point) { return std::find(cells.begin(), cells.end(), point) != cells.end(); };
     if (contains(m_player.position)) {
         damagePlayer(boss, boss.bossAreaDamage);
@@ -1169,7 +1181,7 @@ void GameWorld::updateBosses(int deltaMs)
             boss.bossAreaWindupRemainingMs = std::max(0, boss.bossAreaWindupRemainingMs - deltaMs);
             if (boss.bossAreaWindupRemainingMs == 0) {
                 applyBossAreaAttack(boss);
-                boss.bossAreaCooldownRemainingMs = BalanceConfig::bossAreaCooldownMs;
+                boss.bossAreaCooldownRemainingMs = boss.hp*2<boss.maxHp?2300:BalanceConfig::bossAreaCooldownMs;
                 if (m_victory) break;
             }
         } else {
@@ -1189,14 +1201,15 @@ void GameWorld::updateBosses(int deltaMs)
                         return dx < 0 ? Direction::Left : Direction::Right;
                     return dy < 0 ? Direction::Up : Direction::Down;
                 };
-                if (boss.bossContactTargetId == m_player.id) {
+                auto inReach=[&](const Unit &u){return std::max(std::abs(u.position.x-boss.position.x),std::abs(u.position.y-boss.position.y))<=2;};
+                if (boss.bossContactTargetId == m_player.id && inReach(m_player)) {
                     recordCombatEvent(boss, m_player, attackDirection(m_player.position));
                     damagePlayer(boss, BalanceConfig::bossAttackPower);
                 } else {
                     auto ally = std::find_if(m_allies.begin(), m_allies.end(), [&](const Unit &u) {
                         return u.id == boss.bossContactTargetId;
                     });
-                    if (ally != m_allies.end()) {
+                    if (ally != m_allies.end() && inReach(*ally)) {
                         recordCombatEvent(boss, *ally, attackDirection(ally->position));
                         CombatSystem::attack(boss, *ally);
                     }
@@ -1338,6 +1351,9 @@ void GameWorld::recordStoneBreakEvent(const std::vector<Point> &cells)
 void GameWorld::markPlayerDead()
 {
     if (m_playerDead) return;
+    m_chain = 0;
+    m_night.combo=0;
+    m_night.altar.held=0;
     m_playerDead = true;
     ++m_playerDeathCount;
     recordDeathEvent(m_player);
@@ -1352,6 +1368,8 @@ void GameWorld::reanimateEnemy(const Unit &enemy)
     ally.attackPower = BalanceConfig::enemyAttackAtDifficulty(reducedDifficulty);
     ally.id = m_nextUnitId++;
     ally.kind = UnitKind::Ally;
+    ally.role = SpiritRole::Hunter;
+    ally.frozenMs=0;
     ally.faction = Faction::Player;
     ally.ownerId = m_player.id;
     ally.hp = ally.maxHp;
@@ -1364,6 +1382,8 @@ void GameWorld::reanimateEnemy(const Unit &enemy)
     ally.attackState = AttackState::Ready;
     ally.attackCooldownRemainingMs = 0;
     ally.moveCooldownRemainingMs = 0;
+    // Replace the oldest summon once the party is full. No friendly body wall.
+    if(m_allies.size()>=8)m_allies.erase(m_allies.begin());
     m_allies.push_back(ally);
 }
 
@@ -1372,6 +1392,14 @@ void GameWorld::handleEnemyDeath(const Unit &enemy, UnitKind killerKind)
     recordDeathEvent(enemy);
     const bool killedByPlayer = killerKind == UnitKind::Player;
     if (killedByPlayer) {
+        ++m_kills;
+        m_night.charge(3);
+        if(m_night.has(Relic::Seal) && m_kills%6==0)m_night.ward=true;
+        if(enemy.kind==UnitKind::EliteEnemy || m_kills%(m_night.has(Relic::Harvest)?4:8)==0)
+            m_night.motes.push_back({enemy.position,9000});
+        m_chain = currentChain() + 1;
+        m_bestChain = std::max(m_bestChain, m_chain);
+        m_lastKillMs = m_elapsedMs;
         awardExperience(enemy.experienceReward);
     }
     const bool canReanimate = enemy.kind == UnitKind::NormalEnemy
@@ -1384,6 +1412,9 @@ void GameWorld::handleEnemyDeath(const Unit &enemy, UnitKind killerKind)
 void GameWorld::handleBossDeath(const Unit &boss)
 {
     recordDeathEvent(boss);
+    if(boss.level==50)++m_night.redraws;
+    m_bossAttackTelegraphs.erase(std::remove_if(m_bossAttackTelegraphs.begin(), m_bossAttackTelegraphs.end(),
+        [&](const BossAttackTelegraph &t) { return t.bossId == boss.id; }), m_bossAttackTelegraphs.end());
     if (boss.level == 100 && boss.maxHp == BalanceConfig::level100BossHp) {
         m_victory = true;
     }
@@ -1392,7 +1423,7 @@ void GameWorld::handleBossDeath(const Unit &boss)
 bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy,
                             Direction direction, bool recordAttackEvent)
 {
-    const double multiplier = attacker.kind == UnitKind::Player ? m_damageMultiplier : 1.0;
+    const double multiplier = attacker.kind == UnitKind::Player ? m_damageMultiplier*(m_night.has(Relic::Blood)?1.45:1.0) : 1.0;
     const AttackResult result = CombatSystem::attack(attacker, *enemy, multiplier);
     addScoreForPlayerFactionDamage(attacker.faction, result.damageDealt);
     if (recordAttackEvent) recordCombatEvent(attacker, *enemy, direction);
@@ -1410,7 +1441,7 @@ bool GameWorld::damageEnemy(Unit &attacker, std::vector<Unit>::iterator enemy,
 bool GameWorld::damageBoss(Unit &attacker, Unit &boss, Direction direction,
                            bool recordAttackEvent)
 {
-    const double multiplier = attacker.kind == UnitKind::Player ? m_damageMultiplier : 1.0;
+    const double multiplier = attacker.kind == UnitKind::Player ? m_damageMultiplier*(m_night.has(Relic::Blood)?1.45:1.0) : 1.0;
     const AttackResult result = CombatSystem::attack(attacker, boss, multiplier);
     addScoreForPlayerFactionDamage(attacker.faction, result.damageDealt);
     if (recordAttackEvent) recordCombatEvent(attacker, boss, direction);
@@ -1444,6 +1475,12 @@ int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
         m_player.invulnerabilityRemainingMs = BalanceConfig::retributionInvulnerabilityMs;
         return 0;
     }
+    if(m_night.ward) {
+        m_night.ward=false;broadcast(PulseKind::Ward,m_player.position,1);
+        m_player.invulnerabilityRemainingMs=450;
+        return 0;
+    }
+    if(m_night.has(Relic::Blood))attemptedDamage=int(std::lround(attemptedDamage*1.35));
     const int previousHp = m_player.hp;
     m_player.hp = std::max(0, m_player.hp - attemptedDamage);
     if (m_player.hp == 0) markPlayerDead();
@@ -1452,6 +1489,7 @@ int GameWorld::damagePlayer(Unit &attacker, int attemptedDamage)
 
 void GameWorld::updatePoisons(int deltaMs)
 {
+    const auto count=m_enemies.size()+m_bosses.size();
     for (auto enemy = m_enemies.begin(); enemy != m_enemies.end();) {
         if (enemy->poisonDps > 0 && enemy->poisonRemainingMs > 0) {
             const int activeDelta = std::min(deltaMs, enemy->poisonRemainingMs);
@@ -1490,7 +1528,7 @@ void GameWorld::updatePoisons(int deltaMs)
         }
         ++boss;
     }
-    rebuildOccupancy();
+    if(count!=m_enemies.size()+m_bosses.size())rebuildOccupancy();
 }
 
 void GameWorld::updateEnemySpawning(int deltaMs)
@@ -1504,6 +1542,22 @@ void GameWorld::updateEnemySpawning(int deltaMs)
 
 void GameWorld::spawnEnemyWave()
 {
+    // Disengaged enemies left behind on a long dash must not consume the
+    // entire spawn budget. Keep elites and any active ally encounters intact.
+    const auto retired = std::remove_if(m_enemies.begin(), m_enemies.end(), [&](const Unit &enemy) {
+        auto distance = [&](const Unit &target) {
+            return std::abs(enemy.position.x - target.position.x) + std::abs(enemy.position.y - target.position.y);
+        };
+        return enemy.kind == UnitKind::NormalEnemy && enemy.poisonRemainingMs == 0
+            && distance(m_player) > BalanceConfig::recycleDistance
+            && std::none_of(m_allies.begin(), m_allies.end(), [&](const Unit &ally) {
+                return distance(ally) <= BalanceConfig::pursuitDistance;
+            });
+    });
+    if (retired != m_enemies.end()) {
+        m_enemies.erase(retired, m_enemies.end());
+        rebuildOccupancy();
+    }
     const int targetEnemyCount = BalanceConfig::targetEnemyCount(m_elapsedMs);
     const int waveSize = BalanceConfig::spawnWaveSize(m_elapsedMs);
     for (int i = 0; i < waveSize && static_cast<int>(m_enemies.size()) < targetEnemyCount; ++i) {
@@ -1556,6 +1610,9 @@ Unit GameWorld::createEnemyAtDifficulty(int id, Point position, int difficultyLe
 {
     Unit enemy = Unit::createEnemy(id, position);
     enemy.level = 1 + difficultyLevel;
+    if(id%5==0)enemy.role=SpiritRole::Oracle;
+    else if(id%7==0)enemy.role=SpiritRole::Charger;
+    enemy.specialCooldown=850+(id%5)*180;
     enemy.maxHp = BalanceConfig::enemyHpAtDifficulty(difficultyLevel);
     enemy.hp = enemy.maxHp;
     enemy.attackPower = BalanceConfig::enemyAttackAtDifficulty(difficultyLevel);
@@ -1620,7 +1677,15 @@ void GameWorld::awardExperience(int amount)
     if (awardedExperience <= 0) return;
 
     m_playerExperience += awardedExperience;
-    while (m_playerExperience >= m_playerExperienceToNextLevel) {
+    processExperience();
+}
+
+// A multi-kill can grant several milestones at once. Preserve the pending deck
+// and spend the carried XP after each choice, even if no further kill occurs.
+void GameWorld::processExperience()
+{
+    while (!m_upgradeChoicePending && m_playerLevel < BalanceConfig::maxPlayerLevel
+           && m_playerExperience >= m_playerExperienceToNextLevel) {
         m_playerExperience -= m_playerExperienceToNextLevel;
         applyLevelUp();
         if (m_upgradeChoicePending) {
@@ -1659,123 +1724,23 @@ void GameWorld::addScoreForPlayerFactionDamage(Faction sourceFaction, int actual
                 && m_player.hp < m_player.maxHp) {
             const int scaledHealing = actualDamage * m_skills.lifestealPercent
                 + m_lifestealHealingRemainder;
-            m_player.hp = std::min(m_player.maxHp, m_player.hp + scaledHealing / 100);
+            int heal=scaledHealing/100;
+            if(!m_bosses.empty()) {
+                if(m_elapsedMs/1000 != m_healWindow) {m_healWindow=m_elapsedMs/1000;m_healedThisSecond=0;}
+                heal=std::min(heal,std::max(0,m_player.maxHp*3/100-m_healedThisSecond));
+                m_healedThisSecond+=heal;
+            }
+            m_player.hp = std::min(m_player.maxHp, m_player.hp + heal);
             m_lifestealHealingRemainder = m_player.hp == m_player.maxHp
                 ? 0 : scaledHealing % 100;
         }
     }
 }
 
-void GameWorld::createSkillUpgradeChoices()
-{
-    m_pendingSkillOptions.clear();
-    if (m_playerLevel != 10 && m_playerLevel != 30 && m_playerLevel != 60) {
-        createBaseSkillUpgradeChoices();
-        return;
-    }
-
-    m_pendingSkillOptions = SkillSystem::evolutionPool(m_skills);
-    for (SkillCard &card : m_pendingSkillOptions) {
-        card.id = m_nextSkillOptionId++;
-    }
-    m_upgradeChoicePending = !m_pendingSkillOptions.empty();
-}
-
-void GameWorld::createBaseSkillUpgradeChoices()
-{
-    m_pendingSkillOptions.clear();
-    auto pool = SkillSystem::basePool(m_skills);
-    std::vector<SkillCard> unlockCards;
-    std::vector<SkillCard> enhancementCards;
-    for (const SkillCard &card : pool) {
-        (isBaseSkillUnlock(card.effect) ? unlockCards : enhancementCards).push_back(card);
-    }
-
-    std::set<CardEffect> currentlyLocked;
-    for (const SkillCard &card : unlockCards) currentlyLocked.insert(card.effect);
-    for (auto offered = m_unlockCardsOfferedInCycle.begin();
-         offered != m_unlockCardsOfferedInCycle.end();) {
-        if (currentlyLocked.count(*offered) == 0)
-            offered = m_unlockCardsOfferedInCycle.erase(offered);
-        else
-            ++offered;
-    }
-    if (!currentlyLocked.empty()
-            && std::all_of(currentlyLocked.begin(), currentlyLocked.end(), [this](CardEffect effect) {
-                return m_unlockCardsOfferedInCycle.count(effect) != 0;
-            })) {
-        m_unlockCardsOfferedInCycle.clear();
-    }
-
-    std::shuffle(unlockCards.begin(), unlockCards.end(), m_rng);
-    std::shuffle(enhancementCards.begin(), enhancementCards.end(), m_rng);
-    const auto appendUntilFull = [this](const std::vector<SkillCard> &cards, bool unseenOnly) {
-        for (const SkillCard &card : cards) {
-            if (m_pendingSkillOptions.size() >= 3) break;
-            const bool alreadyOffered = m_unlockCardsOfferedInCycle.count(card.effect) != 0;
-            if (unseenOnly != !alreadyOffered) continue;
-            m_pendingSkillOptions.push_back(card);
-        }
-    };
-    appendUntilFull(unlockCards, true);
-    appendUntilFull(unlockCards, false);
-    for (const SkillCard &card : enhancementCards) {
-        if (m_pendingSkillOptions.size() >= 3) break;
-        m_pendingSkillOptions.push_back(card);
-    }
-    for (const SkillCard &card : m_pendingSkillOptions) {
-        if (isBaseSkillUnlock(card.effect)) m_unlockCardsOfferedInCycle.insert(card.effect);
-    }
-    for (SkillCard &card : m_pendingSkillOptions) {
-        card.id = m_nextSkillOptionId++;
-    }
-    m_upgradeChoicePending = !m_pendingSkillOptions.empty();
-}
-
-bool GameWorld::chooseSkillUpgrade(int optionId)
-{
-    const auto found = std::find_if(m_pendingSkillOptions.begin(), m_pendingSkillOptions.end(), [optionId](const SkillCard &option) {
-        return option.id == optionId;
-    });
-    if (found == m_pendingSkillOptions.end()) {
-        return false;
-    }
-    if (!found->selectable) {
-        return false;
-    }
-
-    applySkillUpgrade(*found);
-    m_pendingSkillOptions.clear();
-    m_upgradeChoicePending = false;
-    if (m_openingDrawsRemaining > 0) {
-        createBaseSkillUpgradeChoices();
-        --m_openingDrawsRemaining;
-    }
-    if (!m_upgradeChoicePending) {
-        spawnBossForReachedLevel();
-        flushPendingEliteWaves();
-    }
-    return true;
-}
-
-bool GameWorld::skipSkillUpgrade()
-{
-    if (!m_upgradeChoicePending || m_pendingSkillOptions.empty()
-            || !std::all_of(m_pendingSkillOptions.begin(), m_pendingSkillOptions.end(), [](const SkillCard &card) {
-                return card.isEvolution;
-            })) {
-        return false;
-    }
-    m_pendingSkillOptions.clear();
-    m_upgradeChoicePending = false;
-    spawnBossForReachedLevel();
-    flushPendingEliteWaves();
-    return true;
-}
-
 bool GameWorld::respawnPlayer()
 {
-    if (!m_playerDead) return false;
+    if (!m_playerDead || !canRevive()) return false;
+    if(m_night.revivals>0)--m_night.revivals;
     m_playerDead = false;
     m_player.hp = m_player.maxHp;
     m_player.poisonDps = 0;

@@ -36,6 +36,8 @@ public:
     explicit GameController(QObject *parent = nullptr);
     explicit GameController(quint32 mapSeed, QObject *parent = nullptr);
 
+    const GameWorld &world() const { return m_world; }
+    void startSeededGame(quint32 seed, double experienceMultiplier, int openingDrawCount, double damageMultiplier);
     int playerHp() const;
     int playerMaxHp() const;
     int playerTokens() const;
@@ -83,6 +85,11 @@ public:
     Q_INVOKABLE QVariantMap lastBossArrivalEvent() const;
     Q_INVOKABLE QVariantMap lastBossLandingEvent() const;
     Q_INVOKABLE bool explosion();
+    Q_INVOKABLE bool melee();
+    Q_INVOKABLE bool moonfall();
+    Q_INVOKABLE bool redraw();
+    Q_INVOKABLE void startRun(double xp,int draws,double power,bool practice,bool repeatSeed);
+    Q_INVOKABLE QString runSeed() const {return QString::number(m_mapSeed,16).rightJustified(8,'0').toUpper();}
     Q_INVOKABLE bool dashUp();
     Q_INVOKABLE bool dashDown();
     Q_INVOKABLE bool dashLeft();

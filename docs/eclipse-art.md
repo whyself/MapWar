@@ -1,0 +1,35 @@
+# 月蚀行者美术记录
+
+以下五张静态图均通过内置 imagegen 生成，保存在 `src/view/assets/eclipse/`，编译时嵌入可执行程序。白狐、敌人、首领和动态特效使用 C++ 绘制。下面保留生成提示词原文。
+
+## 主画面 [moon.png](../src/view/assets/eclipse/moon.png)
+
+```text
+Create a widescreen 16:9 full bleed cinematic title screen illustration for an original indie action game. ONLY THE ART, NO LETTERS WORDS OR UI. Very intentional composition: the left 43 percent of the frame is quiet deep dark petrol-blue negative space with very subtle receding silhouettes of pine trees, kept empty and very dark for me to add typography. On the RIGHT third (x=70%) a striking perfectly designed small anthropomorphic white fox wanderer seen from behind in three quarter profile, standing atop a dark rocky cliff, looking back toward the left. Sharp tall white ears with black tips and tiny crimson markings, visible white pointed fox muzzle, fluffy white tail, fluttering black ink-blue samurai traveling cloak with fine gold crescent embroidery, an extremely long luminous vermilion scarf streaming dramatically to the right edge. The fox is large, head halfway up the frame, feet near the bottom. Behind him on the RIGHT is an enormous luminous pale warm ivory full moon with delicate swirling wisps of gold clouds crossing it, layers of towering jagged misty teal Chinese mountains, tiny distant pagoda lights, a ribbon of silver river, red maple tree branch framing upper right, red leaves drifting on wind. Epic atmospheric depth. Exquisite graphic hand painted 2D animation background, east Asian woodcut ink and rich gouache textures, bold negative shapes, razor sharp elegant contours, intricate brushwork, dark navy black foreground contrasting luminous turquoise mist, off-white and very vivid vermilion. Masterpiece, restrained sophisticated limited color palette, iconic silhouette. No typography, no logo, no border, no watermark, no text anywhere.
+```
+
+## 秘术图集 [sigils.png](../src/view/assets/eclipse/sigils.png)
+
+```text
+A production-ready game spell icon atlas, landscape aspect ratio 3:2. EXACTLY SIX DIFFERENT ICONS in a strict regular 3 column x 2 row grid of equal square cells perfectly aligned, each isolated in the exact center of its square cell, each surrounded by generous dark breathing space. Entire background uniformly almost black deep ink navy (#071820). NO frames, NO lines dividing cells, NO letters, NO text, NO symbols for labeling, NO border. Each icon is a luminous handmade Japanese woodblock / Chinese fantasy ink painting brush silhouette with dramatic expressive splashes, delicate sparks and wisps of smoke trailing around each, complex elegant graphic design. Each silhouette must be readable at small size. TOP LEFT: ruby crimson red blood droplet with curling red silk tendrils. TOP CENTER: antique golden bronze circular shield with ornamental swirling sun engraving. TOP RIGHT: vivid purple coiling venomous snake, open fangs. BOTTOM LEFT: fiery orange brilliant explosive sunburst with chunks flying out. BOTTOM CENTER: turquoise cyan shooting comet shaped like three long sharp curved parallel brushstrokes traveling diagonally up to right, flying swallow. BOTTOM RIGHT: mint green mysterious supernatural ghostly horned oni spirit mask with jade green fire. Match scale between all six and keep each within its personal space. Stylish dark fantasy roguelike RPG, beautiful detailed 2D painted skill tree icons. Deep saturated color and bright highlights. No text anywhere.
+```
+
+## 石庭 [court.png](../src/view/assets/eclipse/court.png)
+
+```text
+Square seamless repeating floor texture asset for 2D top-down fantasy game. Strict vertical orthographic birds eye view straight down, zero perspective. A broad ancient blue slate shrine courtyard at night. Roughly 12 by 12 large worn rectangular and square flat stone paving slabs, staggered and somewhat uneven sizes, rare little cracks, slightly chipped hand cut edges, intermittent subtle streaks of moss and short jade grass tufts in seams, a few very small scattered vermilion red maple leaves resting on ground near a few cracks. Dark desaturated muted midnight teal blue slate and bottle green. Subtle rich hand painted gouache and ink cel-shaded texture like a beautiful hand drawn animation background. Very low contrast so the characters will stand out. Uniform soft dim moonlight, evenly lit across the ENTIRE IMAGE. Strongly avoid center focal point, avoid border or vignette. Tileable all four directions. Ground only, flat, contiguous paving stones from edge to edge, all ground is walkable. Absolutely no objects, no building, no water, no tree, no large rocks, no figures, no UI or text.
+```
+
+## 透明题字 [title.png](../src/view/assets/eclipse/title.png)
+
+```text
+Create a 3:1 wide TRANSPARENT game logotype PNG. ONLY PRECISELY these four simplified Chinese characters written legibly on ONE horizontal line in order from left to right: 月蚀行者 . The second character MUST be 蚀 (饣 on left, 虫 on right). Large stunning expressive traditional Chinese calligraphy in flowing semi-cursive bold dry brush script, swift powerful diagonal brush strokes with beautiful fine flying dry brush bristle trailing edges, confident dynamic varied scale like a premium Chinese martial arts indie video game logo. Single color solid warm ivory white strokes (#fff1d3), no shadow, transparent cutout. Space between glyphs tight. No other characters, no text beyond the specified four glyphs. No logo marks, no seal, no decorations, no background, no paper, no underline. Fully contained, no cropping, alpha transparency.
+```
+
+## 月契图集 [relics.png](../src/view/assets/eclipse/relics.png)
+
+2.0 新增图集使用内置 imagegen 生成。`Sigil.qml` 按图集三行的实际边界取图。生成提示词原文如下。
+
+```text
+Production game asset. Square perfectly aligned THREE BY THREE grid, 9 separate rare magic relic inventory icons. Each of 9 equal square cells contains ONE isolated, spectacular, visually distinct illustrated charm, centered in its cell with a generous dark margin, no overlap. No lettering, no typography, no frames, no dividing lines. Background uniformly extremely dark ink blue #061921. Each icon a delicate luminous artifact painted by hand in a gorgeous high-end 2D eastern fantasy action roguelike style, colorful and readable silhouettes rim lit with gold leaf details, red tassels, painterly swirling ink, restrained glow. ORDER essential. Top row left: glowing crimson crescent moon amulet with dripping red gem. Top row center: fiery orange double spiral flame crystal. Top row right: two parallel curved silver feathers swirling in jade green wind. Middle row left: bright ice blue ornate six-pointed snowflake crystal. Middle row center: antique green ghost lantern with gold roof. Middle row right: golden rectangular hanging paper charm talisman with a central geometrical diamond and red cord, no letters. Bottom row left: black spherical pearl eclipsing a luminous violet moon. Bottom row center: small golden celestial armillary sphere encircled by glowing blue stars. Bottom row right: brilliant cyan foaming ocean wave curling into a spiral. Equal size objects, each about 72 percent of its square, separated and centered. Absolutely no text, no numerals, no UI elements.
+```

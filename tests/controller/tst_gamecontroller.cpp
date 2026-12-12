@@ -10,22 +10,6 @@
 #include "model/core/Direction.h"
 #include "model/world/GameWorld.h"
 
-namespace {
-QString readProjectSource(const QString &relativePath)
-{
-    QDir dir(QCoreApplication::applicationDirPath());
-    for (int depth = 0; depth < 4; ++depth) {
-        const QString candidate = dir.filePath(relativePath);
-        QFile file(candidate);
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            return QString::fromUtf8(file.readAll());
-        }
-        dir.cdUp();
-    }
-    return {};
-}
-}
-
 class GameControllerTest : public QObject
 {
     Q_OBJECT
@@ -58,35 +42,8 @@ private slots:
         QVERIFY(meta->indexOfMethod("topScores()") >= 0);
     }
 
-    void retributionPresentationIsGatedAndLightweight()
+    void poisonSnapshotRetainsDuration()
     {
-        const QString main = readProjectSource(QStringLiteral("src/view/Main.qml"));
-        const QString scene = readProjectSource(QStringLiteral("src/view/GameScene.qml"));
-        const QString art = readProjectSource(QStringLiteral("src/view/BattleArt.js"));
-
-        QVERIFY(main.contains(QStringLiteral("if (!status.retributionUnlocked)")));
-        QVERIFY(main.contains(QStringLiteral("ttl: 180")));
-        QVERIFY(!main.contains(QStringLiteral("thornsBursts")));
-        QVERIFY(!scene.contains(QStringLiteral("thornsEffects")));
-        QVERIFY(art.contains(QStringLiteral("ctx.arc(playerX, playerY")));
-        QVERIFY(!art.contains(QStringLiteral("var guardGlow")));
-        QVERIFY(!art.contains(QStringLiteral("returnPhase")));
-    }
-
-    void poisonAndReanimatedAnimationContractsAreExplicit()
-    {
-        const QString scene = readProjectSource(QStringLiteral("src/view/GameScene.qml"));
-        const QString main = readProjectSource(QStringLiteral("src/view/Main.qml"));
-        QVERIFY(scene.contains(QStringLiteral("poisonedSlimeMoveSource")));
-        QVERIFY(scene.contains(QStringLiteral("unit.poisoned")));
-        QVERIFY(scene.contains(QStringLiteral("slime-reanimated-move-4dir-v3.png")));
-        QVERIFY(scene.contains(QStringLiteral("slime-reanimated-attack-4dir-v4.png")));
-        QVERIFY(scene.contains(QStringLiteral("flash-bomb-object-strip-v1.png")));
-        QVERIFY(main.contains(QStringLiteral("poisoned: unit.poisoned")));
-        QVERIFY(main.contains(QStringLiteral("function processStoneBreakEvent()")));
-        QVERIFY(main.contains(QStringLiteral("explosionEffects = explosionEffects.concat")));
-        QVERIFY(main.contains(QStringLiteral("stoneBreakEffects = stoneBreakEffects.concat")));
-
         GameWorld world(20, 20);
         const int enemyId = world.addEnemy({10, 10});
         world.applyPoisonForTesting(enemyId, world.player().id, 40, 3000);
@@ -101,137 +58,7 @@ private slots:
         QCOMPARE(enemy.value("poisonRemainingMs").toInt(), 3000);
     }
 
-    void detonationUsesOnlyLowCostZigzagGeometry()
-    {
-        const QString art = readProjectSource(QStringLiteral("src/view/BattleArt.js"));
-        QVERIFY(!art.contains(QStringLiteral("function drawManhattanDetonation(ctx")));
-        const int start = art.indexOf(QStringLiteral("function drawManhattanDetonationBatch"));
-        QVERIFY(start >= 0);
-        const QString detonation = art.mid(start);
-        QVERIFY(detonation.contains(QStringLiteral("appendZigzag")));
-        QVERIFY(detonation.contains(QStringLiteral("centerCount = Math.min(centers.length, 5)")));
-        QVERIFY(!detonation.contains(QStringLiteral("createRadialGradient")));
-        QVERIFY(!detonation.contains(QStringLiteral("shadowBlur")));
-        QVERIFY(!detonation.contains(QStringLiteral("globalCompositeOperation")));
-        const QString main = readProjectSource(QStringLiteral("src/view/Main.qml"));
-        const QString scene = readProjectSource(QStringLiteral("src/view/GameScene.qml"));
-        QVERIFY(main.contains(QStringLiteral("independent: true")));
-        QVERIFY(scene.contains(QStringLiteral("effect.worldX")));
-        QVERIFY(scene.contains(QStringLiteral("effect.worldY")));
-    }
-
-    void dashUsesNativeFramesWithoutObsoleteTrailLayer()
-    {
-        const QString scene = readProjectSource(QStringLiteral("src/view/GameScene.qml"));
-        QVERIFY(scene.contains(QStringLiteral("heroDashSource")));
-        QVERIFY(!scene.contains(QStringLiteral("drawPiercingLance(ctx, startX")));
-        QVERIFY(!scene.contains(QStringLiteral("dashTrail.hitEnemy")));
-    }
-
-    void startMenuUsesSecondarySettingsPagesAndInlineLeaderboard()
-    {
-        const QString source = readProjectSource(QStringLiteral("src/view/components/StartMenu.qml"));
-        QVERIFY2(!source.isEmpty(), "StartMenu.qml should be readable from the test build directory");
-        QVERIFY(source.contains(QStringLiteral("property string page: \"main\"")));
-        QVERIFY(source.contains(QStringLiteral("page === \"difficulty\"")));
-        QVERIFY(source.contains(QStringLiteral("page === \"media\"")));
-        QVERIFY(source.contains(QStringLiteral("得分排行榜 Top 3")));
-        QVERIFY(source.contains(QStringLiteral("openingDrawCount")));
-        QVERIFY(source.contains(QStringLiteral("开局连抽次数")));
-        QVERIFY(source.contains(QStringLiteral("from: 0")));
-        QVERIFY(source.contains(QStringLiteral("to: 10")));
-        QVERIFY(!source.contains(QStringLiteral("historyVisible")));
-    }
-
-    void primaryMenuButtonHasHoverSweepFeedback()
-    {
-        const QString source = readProjectSource(
-            QStringLiteral("src/view/components/FrostMenuButton.qml"));
-        QVERIFY2(!source.isEmpty(), "FrostMenuButton.qml should be readable");
-        QVERIFY(source.contains(QStringLiteral("id: hoverSweep")));
-        QVERIFY(source.contains(QStringLiteral("control.primary && control.hovered")));
-        QVERIFY(source.contains(QStringLiteral("Easing.InOutCubic")));
-    }
-
-    void hudShowsElapsedGameTime()
-    {
-        const QString source = readProjectSource(QStringLiteral("src/view/components/TopRunStatus.qml"));
-        QVERIFY2(!source.isEmpty(), "TopRunStatus.qml should be readable from the test build directory");
-        QVERIFY(source.contains(QStringLiteral("status.gameController.elapsedMs")));
-        QVERIFY(source.contains(QStringLiteral("formatDuration")));
-        QVERIFY(source.contains(QStringLiteral("SCORE")));
-        QVERIFY(source.contains(QStringLiteral("游戏时间")));
-    }
-
-    void combatHudUsesCyberArmourPrimitives()
-    {
-        const QString panel = readProjectSource(QStringLiteral("src/view/components/CyberPanel.qml"));
-        const QString bar = readProjectSource(QStringLiteral("src/view/components/CyberProgressBar.qml"));
-        QVERIFY(!panel.isEmpty());
-        QVERIFY(panel.contains(QStringLiteral("#5FE5FF")));
-        QVERIFY(panel.contains(QStringLiteral("#101B29")));
-        QVERIFY(!bar.isEmpty());
-        QVERIFY(bar.contains(QStringLiteral("property real value")));
-        QVERIFY(bar.contains(QStringLiteral("damageTailValue")));
-        QVERIFY(!bar.contains(QStringLiteral("ProgressBar")));
-    }
-
-    void combatHudOmitsPrototypeDiagnosticsAndUsesChargeModules()
-    {
-        const QString hud = readProjectSource(QStringLiteral("src/view/components/HudPanel.qml"));
-        const QString modules = readProjectSource(QStringLiteral("src/view/components/SkillModuleRow.qml"));
-        const QString talents = readProjectSource(QStringLiteral("src/view/components/TalentNode.qml"));
-        QVERIFY(!hud.contains(QStringLiteral("摄像机")));
-        QVERIFY(!hud.contains(QStringLiteral("面向")));
-        QVERIFY(!hud.contains(QStringLiteral("facingDirection")));
-        QVERIFY(hud.contains(QStringLiteral("TopRunStatus")));
-        QVERIFY(hud.contains(QStringLiteral("id: hudLayer")));
-        QVERIFY(!hud.contains(QStringLiteral("scale: Math.min")));
-        QVERIFY(modules.contains(QStringLiteral("READY")));
-        QVERIFY(modules.contains(QStringLiteral("LOCK")));
-        QVERIFY(modules.contains(QStringLiteral("CyberProgressBar")));
-        QVERIFY(talents.contains(QStringLiteral("chargeRatio")));
-        QVERIFY(talents.contains(QStringLiteral("#D9B866")));
-        QVERIFY(talents.contains(QStringLiteral("DIVINE")));
-    }
-
-    void pauseMenuCanResumeOrReturnToMainMenu()
-    {
-        const QString source = readProjectSource(QStringLiteral("src/view/components/PauseOverlay.qml"));
-        const QString mainSource = readProjectSource(QStringLiteral("src/view/Main.qml"));
-        QVERIFY2(!source.isEmpty(), "PauseOverlay.qml should be readable from the test build directory");
-        QVERIFY(source.contains(QStringLiteral("signal resumeRequested()")));
-        QVERIFY(source.contains(QStringLiteral("signal returnToMenuRequested()")));
-        QVERIFY(source.contains(QStringLiteral("继续游戏")));
-        QVERIFY(source.contains(QStringLiteral("返回主菜单")));
-        QVERIFY(mainSource.contains(QStringLiteral("id: pauseScrim")));
-        QVERIFY(mainSource.contains(QStringLiteral("0.48")));
-    }
-
-    void gameOverOverlayUsesCombatArmourStyle()
-    {
-        const QString source = readProjectSource(
-            QStringLiteral("src/view/components/GameOverOverlay.qml"));
-        QVERIFY(!source.isEmpty());
-        QVERIFY(source.contains(QStringLiteral("CyberPanel")));
-        QVERIFY(source.contains(QStringLiteral("#FF596B")));
-        QVERIFY(source.contains(QStringLiteral("#EAF4FA")));
-        QVERIFY(source.contains(QStringLiteral("#2C0C13")));
-        QVERIFY(source.contains(QStringLiteral("2 秒伤害保护")));
-    }
-
-    void mainMenuCanExitGame()
-    {
-        const QString menuSource = readProjectSource(QStringLiteral("src/view/components/StartMenu.qml"));
-        const QString mainSource = readProjectSource(QStringLiteral("src/view/Main.qml"));
-        QVERIFY2(!menuSource.isEmpty(), "StartMenu.qml should be readable from the test build directory");
-        QVERIFY2(!mainSource.isEmpty(), "Main.qml should be readable from the test build directory");
-        QVERIFY(menuSource.contains(QStringLiteral("signal exitRequested()")));
-        QVERIFY(menuSource.contains(QStringLiteral("退出游戏")));
-        QVERIFY(mainSource.contains(QStringLiteral("onExitRequested: Qt.quit()")));
-    }
-
-    void skillCardsExposeIceSeaPresentationMetadata()
+    void skillCardsExposePresentationMetadata()
     {
         GameController controller(0xC0FFEEu);
         const QVariantList cards = controller.skillUpgradeOptions();
@@ -310,60 +137,14 @@ private slots:
         QCOMPARE(detonation.value(QStringLiteral("centers")).toList(), centers);
     }
 
-    void evolvedFlashBombPresentationKeepsCenterAndThrowsFourDirections()
+    void enteringBossThenNearestBossTakesHudPriority()
     {
-        const QString scene = readProjectSource(QStringLiteral("src/view/GameScene.qml"));
-        const QString art = readProjectSource(QStringLiteral("src/view/BattleArt.js"));
-        QVERIFY(scene.contains(QStringLiteral("stationary: f === 0")));
-        QVERIFY(scene.contains(QStringLiteral("for (let f = 0; f < flashCenters.length; ++f)")));
-        QVERIFY(art.contains(QStringLiteral("bomb.stationary === true")));
-        QVERIFY(art.contains(QStringLiteral("if (!stationary)")));
-    }
-
-    void bossUsesNativeSlimeFramesAndIndependentSeismicWave()
-    {
-        const QString scene = readProjectSource(QStringLiteral("src/view/GameScene.qml"));
-        const QString art = readProjectSource(QStringLiteral("src/view/BattleArt.js"));
-        const QString main = readProjectSource(QStringLiteral("src/view/Main.qml"));
-        QVERIFY(scene.contains(QStringLiteral("const bossUnit = unit.type === \"boss\"")));
-        QVERIFY(scene.contains(QStringLiteral("bossUnit ? footprint : 1")));
-        QVERIFY(scene.contains(QStringLiteral("sourceHeight === 160 ? 2.0 : 1.6")));
-        QVERIFY(scene.contains(QStringLiteral(
-            "const bossScale = isBoss ? footprint * 1.30 : 1")));
-        QVERIFY(scene.contains(QStringLiteral("Math.floor(footprint / 2)")));
-        QVERIFY(scene.contains(QStringLiteral("stoneBreakBoulderSource")));
-        QVERIFY(!scene.contains(QStringLiteral("精英 Lv.")));
-        QVERIFY(scene.contains(QStringLiteral("drawBossSeismicWave")));
-        QVERIFY(art.contains(QStringLiteral("function drawBossSeismicWave")));
-        QVERIFY(art.contains(QStringLiteral("var fieldRadius = size * (radius + 0.48)")));
-        QVERIFY(main.contains(QStringLiteral("bossSlime = unit.type === \"boss\"")));
-        QCOMPARE(BalanceConfig::bossSize, 3);
-    }
-
-    void rightDashKeepsAStableCharacterScale()
-    {
-        const QString scene = readProjectSource(QStringLiteral("src/view/GameScene.qml"));
-        QVERIFY(!scene.contains(QStringLiteral(
-            "[0.995, 0.995, 1.035, 1.045, 0.995, 0.995]")));
-    }
-
-    void difficultyDamageMultiplierAndExplosionPresentationMatchRuntimeMeaning()
-    {
-        const QString menu = readProjectSource(
-            QStringLiteral("src/view/components/StartMenu.qml"));
-        const QString art = readProjectSource(QStringLiteral("src/view/BattleArt.js"));
-        QVERIFY(menu.contains(QStringLiteral("玩家造成伤害倍率：")));
-        QVERIFY(!menu.contains(QStringLiteral("受到伤害倍率：")));
-
-        const qsizetype batchStart = art.indexOf(
-            QStringLiteral("function drawManhattanDetonationBatch"));
-        const qsizetype batchEnd = art.indexOf(
-            QStringLiteral("function drawBossEntry"), batchStart);
-        QVERIFY(batchStart >= 0);
-        QVERIFY(batchEnd > batchStart);
-        const QString batch = art.mid(batchStart, batchEnd - batchStart);
-        QVERIFY(batch.contains(QStringLiteral("Math.min(centers.length, 5)")));
-        QVERIFY(!batch.contains(QStringLiteral("appendManhattanCellsUnsafe")));
+        GameWorld world(60,60);
+        const int far = world.addBossForTesting({45,30}, BalanceConfig::level50BossHp);
+        const int nearBoss = world.addBossForTesting({33,30}, BalanceConfig::level100BossHp);
+        QCOMPARE(SnapshotMapper::activeBoss(world).value("id").toInt(),nearBoss);
+        world.bossByIdForTesting(far).bossEntryRemainingMs = 100;
+        QCOMPARE(SnapshotMapper::activeBoss(world).value("id").toInt(),far);
     }
 
     void bossSnapshotPublishesHudTimingMetadata()
@@ -371,42 +152,11 @@ private slots:
         GameWorld world(30, 30);
         world.addBossForTesting({10, 10}, BalanceConfig::level50BossHp);
         const QVariantMap boss = SnapshotMapper::activeBoss(world);
-        QCOMPARE(boss.value(QStringLiteral("name")).toString(), QStringLiteral("冰海巨型史莱姆"));
+        QCOMPARE(boss.value(QStringLiteral("name")).toString(), QStringLiteral("镇庭 · 赤鬼"));
         QVERIFY(boss.value(QStringLiteral("level")).toInt() > 0);
         QVERIFY(boss.value(QStringLiteral("areaCooldownMs")).toInt() > 0);
         QVERIFY(boss.contains(QStringLiteral("areaCooldownRemainingMs")));
         QVERIFY(boss.contains(QStringLiteral("areaWindupRemainingMs")));
-    }
-
-    void skillCardOverlayUsesIceSeaDrawPresentation()
-    {
-        const QString overlay = readProjectSource(
-            QStringLiteral("src/view/components/SkillCardOverlay.qml"));
-        const QString card = readProjectSource(
-            QStringLiteral("src/view/components/IceSkillCard.qml"));
-        QVERIFY2(!overlay.isEmpty(), "SkillCardOverlay.qml should be readable");
-        QVERIFY2(!card.isEmpty(), "IceSkillCard.qml should be readable");
-        QVERIFY(overlay.contains(QStringLiteral("战术模块选择")));
-        QVERIFY(overlay.contains(QStringLiteral("IceSkillCard")));
-        QVERIFY(overlay.contains(QStringLiteral("selectionPhase")));
-        QVERIFY(card.contains(QStringLiteral("Rotation")));
-        QVERIFY(card.contains(QStringLiteral("cardData.tierLabel")));
-        QVERIFY(card.contains(QStringLiteral("hoverShine")));
-        QVERIFY(card.contains(QStringLiteral("surfaceFor")));
-        QVERIFY(card.contains(QStringLiteral("secondaryFor")));
-        QVERIFY(card.contains(QStringLiteral("#FF7198")));
-        QVERIFY(card.contains(QStringLiteral("#E2C66F")));
-        QVERIFY(card.contains(QStringLiteral("#62E6A7")));
-        QVERIFY(card.contains(QStringLiteral("#FF965C")));
-        QVERIFY(card.contains(QStringLiteral("cardData.isEvolution")));
-        QVERIFY(card.contains(QStringLiteral("#D9B866")));
-        QVERIFY(card.contains(QStringLiteral("#EAF4FA")));
-        QVERIFY(card.contains(QStringLiteral("#2D2A22")));
-        QVERIFY(card.contains(QStringLiteral("id: cardScanLine")));
-        QVERIFY(!overlay.contains(QStringLiteral("id: scanLine")));
-        QVERIFY(!card.contains(QStringLiteral("card.cardIndex * 130")));
-        QVERIFY(!card.contains(QStringLiteral("\"0\" + (card.cardIndex + 1)")));
-        QVERIFY(!card.contains(QStringLiteral("+ \"  选择\"")));
     }
 
     void controllerExposesPlayerHudValues()

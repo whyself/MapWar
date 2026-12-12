@@ -5,6 +5,7 @@
 #pragma once
 
 #include <vector>
+#include "Night.h"
 
 #include "model/progression/BalanceConfig.h"
 
@@ -24,6 +25,7 @@ struct SkillCard
     CardEffect effect = CardEffect::UnlockLifesteal;
     bool isEvolution = false;
     bool selectable = true;
+    Relic relic = Relic::None;
 };
 
 struct PlayerSkillState

@@ -1,3 +1,5 @@
+> 经典版历史记录。月蚀行者版请参阅 [源码结构](source-structure.md) 和 [新版美术记录](eclipse-art.md)。
+
 # MapWar `src` 代码结构介绍
 
 ## 目录结构
